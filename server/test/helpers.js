@@ -2,6 +2,7 @@ import './env.js'
 
 import { createApp } from '../src/app.js'
 import { closeDb, getDb } from '../src/db/index.js'
+import { attachRealtime, closeRealtime } from '../src/realtime/hub.js'
 
 const app = createApp()
 let server
@@ -14,25 +15,34 @@ export async function startTestServer() {
   await new Promise((resolve) => {
     server = app.listen(0, resolve)
   })
+  attachRealtime(server)
   baseUrl = `http://127.0.0.1:${server.address().port}`
   return baseUrl
 }
 
 export async function stopTestServer() {
+  closeRealtime()
   if (server) await new Promise((resolve) => server.close(resolve))
   closeDb()
   server = null
   baseUrl = null
 }
 
+/** Adresa WebSocket a serverului de test. */
+export async function wsUrl(token) {
+  const base = await startTestServer()
+  return `${base.replace('http', 'ws')}/ws?token=${encodeURIComponent(token)}`
+}
+
 /** Apel HTTP simplu către API-ul de test. */
-export async function api(method, path, { body, token } = {}) {
+export async function api(method, path, { body, token, connectionId } = {}) {
   const url = (await startTestServer()) + path
   const response = await fetch(url, {
     method,
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {})
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(connectionId ? { 'X-Connection-Id': connectionId } : {})
     },
     body: body === undefined ? undefined : JSON.stringify(body)
   })

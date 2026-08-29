@@ -3,6 +3,7 @@ import { asyncHandler } from '../lib/errors.js'
 import { parse, schemas } from '../lib/validate.js'
 import { requireAuth } from '../middleware/auth.js'
 import { listActivity } from '../services/activity.js'
+import { publish } from '../realtime/hub.js'
 import {
   addMember,
   createProject,
@@ -16,6 +17,9 @@ import {
 } from '../services/projects.js'
 
 export const projectsRouter = Router()
+
+/** Id-ul conexiunii care a inițiat cererea, ca să nu îi trimitem propriul eveniment înapoi. */
+const origin = (req) => ({ exceptConnectionId: req.headers['x-connection-id'] })
 
 projectsRouter.use(requireAuth)
 
@@ -47,7 +51,10 @@ projectsRouter.patch(
   asyncHandler(async (req, res) => {
     requireMembership(req.params.projectId, req.user.id, 'editor')
     const changes = parse(schemas.projectUpdate, req.body)
-    res.json({ project: updateProject(req.params.projectId, req.user.id, changes) })
+    const project = updateProject(req.params.projectId, req.user.id, changes)
+
+    publish(project.id, 'project.updated', { project }, origin(req))
+    res.json({ project })
   })
 )
 
@@ -55,6 +62,7 @@ projectsRouter.delete(
   '/:projectId',
   asyncHandler(async (req, res) => {
     requireMembership(req.params.projectId, req.user.id, 'owner')
+    publish(req.params.projectId, 'project.deleted', { projectId: req.params.projectId })
     deleteProject(req.params.projectId)
     res.status(204).end()
   })
@@ -76,7 +84,10 @@ projectsRouter.post(
   asyncHandler(async (req, res) => {
     requireMembership(req.params.projectId, req.user.id, 'owner')
     const data = parse(schemas.member, req.body)
-    res.status(201).json({ members: addMember(req.params.projectId, req.user.id, data) })
+    const members = addMember(req.params.projectId, req.user.id, data)
+
+    publish(req.params.projectId, 'members.changed', { members }, origin(req))
+    res.status(201).json({ members })
   })
 )
 
@@ -85,9 +96,15 @@ projectsRouter.patch(
   asyncHandler(async (req, res) => {
     requireMembership(req.params.projectId, req.user.id, 'owner')
     const { role } = parse(schemas.memberRole, req.body)
-    res.json({
-      members: updateMemberRole(req.params.projectId, req.user.id, req.params.memberId, role)
-    })
+    const members = updateMemberRole(
+      req.params.projectId,
+      req.user.id,
+      req.params.memberId,
+      role
+    )
+
+    publish(req.params.projectId, 'members.changed', { members }, origin(req))
+    res.json({ members })
   })
 )
 
@@ -95,7 +112,10 @@ projectsRouter.delete(
   '/:projectId/members/:memberId',
   asyncHandler(async (req, res) => {
     requireMembership(req.params.projectId, req.user.id, 'owner')
-    res.json({ members: removeMember(req.params.projectId, req.user.id, req.params.memberId) })
+    const members = removeMember(req.params.projectId, req.user.id, req.params.memberId)
+
+    publish(req.params.projectId, 'members.changed', { members }, origin(req))
+    res.json({ members })
   })
 )
 

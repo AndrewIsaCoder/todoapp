@@ -3,6 +3,7 @@ import { asyncHandler, HttpError } from '../lib/errors.js'
 import { parse, schemas } from '../lib/validate.js'
 import { requireAuth } from '../middleware/auth.js'
 import { requireMembership } from '../services/projects.js'
+import { publish } from '../realtime/hub.js'
 import {
   createComment,
   createLabel,
@@ -20,6 +21,9 @@ import {
 export const tasksRouter = Router({ mergeParams: true })
 
 tasksRouter.use(requireAuth)
+
+/** Id-ul conexiunii care a inițiat cererea, ca să nu îi trimitem propriul eveniment înapoi. */
+const origin = (req) => ({ exceptConnectionId: req.headers['x-connection-id'] })
 
 /** Verifică accesul la proiectul din URL și reține rolul pentru handlerele următoare. */
 const withProject = (minimumRole) =>
@@ -57,6 +61,8 @@ tasksRouter.post(
   asyncHandler(async (req, res) => {
     const data = parse(schemas.task, req.body)
     const task = createTask(req.params.projectId, req.user.id, data)
+
+    publish(req.params.projectId, 'task.created', { task }, origin(req))
     res.status(201).json({ task })
   })
 )
@@ -66,7 +72,10 @@ tasksRouter.patch(
   withTask('editor'),
   asyncHandler(async (req, res) => {
     const changes = parse(schemas.taskUpdate, req.body)
-    res.json({ task: updateTask(req.params.taskId, req.user.id, changes) })
+    const task = updateTask(req.params.taskId, req.user.id, changes)
+
+    publish(task.projectId, 'task.updated', { task }, origin(req))
+    res.json({ task })
   })
 )
 
@@ -80,7 +89,10 @@ tasksRouter.post(
       throw HttpError.badRequest('O sarcină nu poate fi mutată față de ea însăși')
     }
 
-    res.json({ tasks: moveTask(req.params.taskId, req.user.id, data) })
+    const tasks = moveTask(req.params.taskId, req.user.id, data)
+
+    publish(req.task.projectId, 'tasks.reordered', { tasks }, origin(req))
+    res.json({ tasks })
   })
 )
 
@@ -89,6 +101,8 @@ tasksRouter.delete(
   withTask('editor'),
   asyncHandler(async (req, res) => {
     deleteTask(req.params.taskId, req.user.id)
+
+    publish(req.task.projectId, 'task.deleted', { taskId: req.params.taskId }, origin(req))
     res.status(204).end()
   })
 )
@@ -101,7 +115,10 @@ tasksRouter.post(
   withProject('editor'),
   asyncHandler(async (req, res) => {
     const data = parse(schemas.label, req.body)
-    res.status(201).json({ label: createLabel(req.params.projectId, data) })
+    const label = createLabel(req.params.projectId, data)
+
+    publish(req.params.projectId, 'labels.changed', { labels: listLabels(req.params.projectId) }, origin(req))
+    res.status(201).json({ label })
   })
 )
 
@@ -110,6 +127,8 @@ tasksRouter.delete(
   withProject('editor'),
   asyncHandler(async (req, res) => {
     deleteLabel(req.params.projectId, req.params.labelId)
+
+    publish(req.params.projectId, 'labels.changed', { labels: listLabels(req.params.projectId) }, origin(req))
     res.status(204).end()
   })
 )
@@ -130,6 +149,14 @@ tasksRouter.post(
   withTask('editor'),
   asyncHandler(async (req, res) => {
     const { body } = parse(schemas.comment, req.body)
-    res.status(201).json({ comments: createComment(req.params.taskId, req.user.id, body) })
+    const comments = createComment(req.params.taskId, req.user.id, body)
+
+    publish(
+      req.task.projectId,
+      'comments.changed',
+      { taskId: req.params.taskId, comments },
+      origin(req)
+    )
+    res.status(201).json({ comments })
   })
 )
