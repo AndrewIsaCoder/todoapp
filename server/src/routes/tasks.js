@@ -28,15 +28,15 @@ const origin = (req) => ({ exceptConnectionId: req.headers['x-connection-id'] })
 /** Verifică accesul la proiectul din URL și reține rolul pentru handlerele următoare. */
 const withProject = (minimumRole) =>
   asyncHandler(async (req, res, next) => {
-    req.project = requireMembership(req.params.projectId, req.user.id, minimumRole)
+    req.project = await requireMembership(req.params.projectId, req.user.id, minimumRole)
     next()
   })
 
 /** Pentru rutele care pornesc de la un task: deducem proiectul din task. */
 const withTask = (minimumRole) =>
   asyncHandler(async (req, res, next) => {
-    const task = getTask(req.params.taskId)
-    req.project = requireMembership(task.projectId, req.user.id, minimumRole)
+    const task = await getTask(req.params.taskId)
+    req.project = await requireMembership(task.projectId, req.user.id, minimumRole)
     req.task = task
     next()
   })
@@ -49,8 +49,8 @@ tasksRouter.get(
   withProject('viewer'),
   asyncHandler(async (req, res) => {
     res.json({
-      tasks: listTasks(req.params.projectId),
-      labels: listLabels(req.params.projectId)
+      tasks: await listTasks(req.params.projectId),
+      labels: await listLabels(req.params.projectId)
     })
   })
 )
@@ -60,7 +60,7 @@ tasksRouter.post(
   withProject('editor'),
   asyncHandler(async (req, res) => {
     const data = parse(schemas.task, req.body)
-    const task = createTask(req.params.projectId, req.user.id, data)
+    const task = await createTask(req.params.projectId, req.user.id, data)
 
     publish(req.params.projectId, 'task.created', { task }, origin(req))
     res.status(201).json({ task })
@@ -72,7 +72,7 @@ tasksRouter.patch(
   withTask('editor'),
   asyncHandler(async (req, res) => {
     const changes = parse(schemas.taskUpdate, req.body)
-    const task = updateTask(req.params.taskId, req.user.id, changes)
+    const task = await updateTask(req.params.taskId, req.user.id, changes)
 
     publish(task.projectId, 'task.updated', { task }, origin(req))
     res.json({ task })
@@ -89,7 +89,7 @@ tasksRouter.post(
       throw HttpError.badRequest('O sarcină nu poate fi mutată față de ea însăși')
     }
 
-    const tasks = moveTask(req.params.taskId, req.user.id, data)
+    const tasks = await moveTask(req.params.taskId, req.user.id, data)
 
     publish(req.task.projectId, 'tasks.reordered', { tasks }, origin(req))
     res.json({ tasks })
@@ -100,7 +100,7 @@ tasksRouter.delete(
   '/tasks/:taskId',
   withTask('editor'),
   asyncHandler(async (req, res) => {
-    deleteTask(req.params.taskId, req.user.id)
+    await deleteTask(req.params.taskId, req.user.id)
 
     publish(req.task.projectId, 'task.deleted', { taskId: req.params.taskId }, origin(req))
     res.status(204).end()
@@ -115,9 +115,14 @@ tasksRouter.post(
   withProject('editor'),
   asyncHandler(async (req, res) => {
     const data = parse(schemas.label, req.body)
-    const label = createLabel(req.params.projectId, data)
+    const label = await createLabel(req.params.projectId, data)
 
-    publish(req.params.projectId, 'labels.changed', { labels: listLabels(req.params.projectId) }, origin(req))
+    publish(
+      req.params.projectId,
+      'labels.changed',
+      { labels: await listLabels(req.params.projectId) },
+      origin(req)
+    )
     res.status(201).json({ label })
   })
 )
@@ -126,9 +131,14 @@ tasksRouter.delete(
   '/projects/:projectId/labels/:labelId',
   withProject('editor'),
   asyncHandler(async (req, res) => {
-    deleteLabel(req.params.projectId, req.params.labelId)
+    await deleteLabel(req.params.projectId, req.params.labelId)
 
-    publish(req.params.projectId, 'labels.changed', { labels: listLabels(req.params.projectId) }, origin(req))
+    publish(
+      req.params.projectId,
+      'labels.changed',
+      { labels: await listLabels(req.params.projectId) },
+      origin(req)
+    )
     res.status(204).end()
   })
 )
@@ -140,7 +150,7 @@ tasksRouter.get(
   '/tasks/:taskId/comments',
   withTask('viewer'),
   asyncHandler(async (req, res) => {
-    res.json({ comments: listComments(req.params.taskId) })
+    res.json({ comments: await listComments(req.params.taskId) })
   })
 )
 
@@ -149,7 +159,7 @@ tasksRouter.post(
   withTask('editor'),
   asyncHandler(async (req, res) => {
     const { body } = parse(schemas.comment, req.body)
-    const comments = createComment(req.params.taskId, req.user.id, body)
+    const comments = await createComment(req.params.taskId, req.user.id, body)
 
     publish(
       req.task.projectId,

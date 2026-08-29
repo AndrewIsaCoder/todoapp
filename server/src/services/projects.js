@@ -1,4 +1,4 @@
-import { getDb, transaction } from '../db/index.js'
+import { all, get, run, transaction } from '../db/index.js'
 import { newId } from '../lib/crypto.js'
 import { HttpError } from '../lib/errors.js'
 import { findUserByEmail } from './users.js'
@@ -28,34 +28,33 @@ function mapProject(row) {
 }
 
 /** Proiectele în care utilizatorul este membru, cu rolul și statisticile lui. */
-export function listProjects(userId) {
-  return getDb()
-    .prepare(
-      `SELECT p.*, m.role,
+export async function listProjects(userId) {
+  const rows = await all(
+    `SELECT p.*, m.role,
               (SELECT COUNT(*) FROM tasks t WHERE t.project_id = p.id) AS task_count,
               (SELECT COUNT(*) FROM tasks t WHERE t.project_id = p.id AND t.completed = 0) AS open_task_count,
-              (SELECT COUNT(*) FROM project_members pm WHERE pm.project_id = p.id) AS member_count
-       FROM projects p
-       JOIN project_members m ON m.project_id = p.id
-       WHERE m.user_id = ?
-       ORDER BY p.position ASC, p.created_at ASC`
-    )
-    .all(userId)
-    .map(mapProject)
+            (SELECT COUNT(*) FROM project_members pm WHERE pm.project_id = p.id) AS member_count
+     FROM projects p
+     JOIN project_members m ON m.project_id = p.id
+     WHERE m.user_id = ?
+     ORDER BY p.position ASC, p.created_at ASC`,
+    [userId]
+  )
+
+  return rows.map(mapProject)
 }
 
 /**
  * Verifică apartenența la proiect și rolul minim necesar.
  * Întoarce proiectul împreună cu rolul utilizatorului.
  */
-export function requireMembership(projectId, userId, minimumRole = 'viewer') {
-  const row = getDb()
-    .prepare(
-      `SELECT p.*, m.role FROM projects p
-       JOIN project_members m ON m.project_id = p.id AND m.user_id = ?
-       WHERE p.id = ?`
-    )
-    .get(userId, projectId)
+export async function requireMembership(projectId, userId, minimumRole = 'viewer') {
+  const row = await get(
+    `SELECT p.*, m.role FROM projects p
+     JOIN project_members m ON m.project_id = p.id AND m.user_id = ?
+     WHERE p.id = ?`,
+    [userId, projectId]
+  )
 
   if (!row) throw HttpError.notFound('Proiectul nu există sau nu ai acces la el')
 
@@ -71,15 +70,14 @@ export function requireMembership(projectId, userId, minimumRole = 'viewer') {
 }
 
 export function createProject(userId, { name, color }) {
-  return transaction((db) => {
+  return transaction(async () => {
     const timestamp = nowIso()
-    const last = db
-      .prepare(
-        `SELECT MAX(p.position) AS max_position FROM projects p
-         JOIN project_members m ON m.project_id = p.id
-         WHERE m.user_id = ?`
-      )
-      .get(userId)
+    const last = await get(
+      `SELECT MAX(p.position) AS max_position FROM projects p
+       JOIN project_members m ON m.project_id = p.id
+       WHERE m.user_id = ?`,
+      [userId]
+    )
 
     const project = {
       id: newId(),
@@ -92,16 +90,18 @@ export function createProject(userId, { name, color }) {
       role: 'owner'
     }
 
-    db.prepare(
+    await run(
       `INSERT INTO projects (id, name, color, owner_id, position, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).run(project.id, project.name, project.color, userId, project.position, timestamp, timestamp)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [project.id, project.name, project.color, userId, project.position, timestamp, timestamp]
+    )
 
-    db.prepare(
-      `INSERT INTO project_members (project_id, user_id, role, created_at) VALUES (?, ?, ?, ?)`
-    ).run(project.id, userId, 'owner', timestamp)
+    await run(
+      `INSERT INTO project_members (project_id, user_id, role, created_at) VALUES (?, ?, ?, ?)`,
+      [project.id, userId, 'owner', timestamp]
+    )
 
-    logActivity({
+    await logActivity({
       projectId: project.id,
       actorId: userId,
       type: 'project.created',
@@ -112,8 +112,7 @@ export function createProject(userId, { name, color }) {
   })
 }
 
-export function updateProject(projectId, userId, changes) {
-  const db = getDb()
+export async function updateProject(projectId, userId, changes) {
   const fields = []
   const values = []
 
@@ -133,59 +132,59 @@ export function updateProject(projectId, userId, changes) {
   fields.push('updated_at = ?')
   values.push(nowIso(), projectId)
 
-  db.prepare(`UPDATE projects SET ${fields.join(', ')} WHERE id = ?`).run(...values)
+  await run(`UPDATE projects SET ${fields.join(', ')} WHERE id = ?`, values)
 
-  logActivity({ projectId, actorId: userId, type: 'project.updated', payload: changes })
+  await logActivity({ projectId, actorId: userId, type: 'project.updated', payload: changes })
 
   return requireMembership(projectId, userId)
 }
 
 export function deleteProject(projectId) {
-  getDb().prepare('DELETE FROM projects WHERE id = ?').run(projectId)
+  return run('DELETE FROM projects WHERE id = ?', [projectId])
 }
 
 /* ---------------------------------------------------------------
    Membri
 --------------------------------------------------------------- */
-export function listMembers(projectId) {
-  return getDb()
-    .prepare(
-      `SELECT m.role, m.created_at, u.id, u.email, u.name, u.avatar_hue
-       FROM project_members m
-       JOIN users u ON u.id = m.user_id
-       WHERE m.project_id = ?
-       ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'editor' THEN 1 ELSE 2 END, u.name`
-    )
-    .all(projectId)
-    .map((row) => ({
+export async function listMembers(projectId) {
+  const rows = await all(
+    `SELECT m.role, m.created_at, u.id, u.email, u.name, u.avatar_hue
+     FROM project_members m
+     JOIN users u ON u.id = m.user_id
+     WHERE m.project_id = ?
+     ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'editor' THEN 1 ELSE 2 END, u.name`,
+    [projectId]
+  )
+
+  return rows.map((row) => ({
       id: row.id,
       email: row.email,
       name: row.name,
       avatarHue: row.avatar_hue,
-      role: row.role,
-      joinedAt: row.created_at
-    }))
+    role: row.role,
+    joinedAt: row.created_at
+  }))
 }
 
-export function addMember(projectId, actorId, { email, role }) {
-  const user = findUserByEmail(email)
+export async function addMember(projectId, actorId, { email, role }) {
+  const user = await findUserByEmail(email)
   if (!user) {
     throw HttpError.notFound('Nu există niciun cont cu această adresă de email')
   }
 
-  const existing = getDb()
-    .prepare('SELECT 1 FROM project_members WHERE project_id = ? AND user_id = ?')
-    .get(projectId, user.id)
+  const existing = await get(
+    'SELECT 1 AS ok FROM project_members WHERE project_id = ? AND user_id = ?',
+    [projectId, user.id]
+  )
 
   if (existing) throw HttpError.conflict('Utilizatorul este deja membru al proiectului')
 
-  getDb()
-    .prepare(
-      'INSERT INTO project_members (project_id, user_id, role, created_at) VALUES (?, ?, ?, ?)'
-    )
-    .run(projectId, user.id, role, nowIso())
+  await run(
+    'INSERT INTO project_members (project_id, user_id, role, created_at) VALUES (?, ?, ?, ?)',
+    [projectId, user.id, role, nowIso()]
+  )
 
-  logActivity({
+  await logActivity({
     projectId,
     actorId,
     type: 'member.added',
@@ -195,21 +194,21 @@ export function addMember(projectId, actorId, { email, role }) {
   return listMembers(projectId)
 }
 
-export function updateMemberRole(projectId, actorId, memberId, role) {
-  const db = getDb()
-  const project = db.prepare('SELECT owner_id FROM projects WHERE id = ?').get(projectId)
+export async function updateMemberRole(projectId, actorId, memberId, role) {
+  const project = await get('SELECT owner_id FROM projects WHERE id = ?', [projectId])
 
   if (project.owner_id === memberId && role !== 'owner') {
     throw HttpError.badRequest('Proprietarul proiectului nu își poate schimba rolul')
   }
 
-  const result = db
-    .prepare('UPDATE project_members SET role = ? WHERE project_id = ? AND user_id = ?')
-    .run(role, projectId, memberId)
+  const result = await run(
+    'UPDATE project_members SET role = ? WHERE project_id = ? AND user_id = ?',
+    [role, projectId, memberId]
+  )
 
   if (result.changes === 0) throw HttpError.notFound('Membrul nu face parte din proiect')
 
-  logActivity({
+  await logActivity({
     projectId,
     actorId,
     type: 'member.role_changed',
@@ -219,21 +218,21 @@ export function updateMemberRole(projectId, actorId, memberId, role) {
   return listMembers(projectId)
 }
 
-export function removeMember(projectId, actorId, memberId) {
-  const db = getDb()
-  const project = db.prepare('SELECT owner_id FROM projects WHERE id = ?').get(projectId)
+export async function removeMember(projectId, actorId, memberId) {
+  const project = await get('SELECT owner_id FROM projects WHERE id = ?', [projectId])
 
   if (project.owner_id === memberId) {
     throw HttpError.badRequest('Proprietarul nu poate fi eliminat din proiect')
   }
 
-  const result = db
-    .prepare('DELETE FROM project_members WHERE project_id = ? AND user_id = ?')
-    .run(projectId, memberId)
+  const result = await run('DELETE FROM project_members WHERE project_id = ? AND user_id = ?', [
+    projectId,
+    memberId
+  ])
 
   if (result.changes === 0) throw HttpError.notFound('Membrul nu face parte din proiect')
 
-  logActivity({ projectId, actorId, type: 'member.removed', payload: { userId: memberId } })
+  await logActivity({ projectId, actorId, type: 'member.removed', payload: { userId: memberId } })
 
   return listMembers(projectId)
 }

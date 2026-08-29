@@ -1,7 +1,7 @@
 import './env.js'
 
 import { createApp } from '../src/app.js'
-import { closeDb, getDb } from '../src/db/index.js'
+import { closeDb, initDb } from '../src/db/index.js'
 import { attachRealtime, closeRealtime } from '../src/realtime/hub.js'
 
 const app = createApp()
@@ -11,7 +11,7 @@ let baseUrl
 /** Pornește serverul de test o singură dată și întoarce adresa lui. */
 export async function startTestServer() {
   if (baseUrl) return baseUrl
-  getDb()
+  await initDb()
   await new Promise((resolve) => {
     server = app.listen(0, resolve)
   })
@@ -23,7 +23,7 @@ export async function startTestServer() {
 export async function stopTestServer() {
   closeRealtime()
   if (server) await new Promise((resolve) => server.close(resolve))
-  closeDb()
+  await closeDb()
   server = null
   baseUrl = null
 }

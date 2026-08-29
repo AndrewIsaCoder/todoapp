@@ -1,44 +1,156 @@
-import { DatabaseSync } from 'node:sqlite'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { config } from '../config.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
+const schema = () => fs.readFileSync(path.join(here, 'schema.sql'), 'utf8')
 
-let db = null
+/**
+ * Stratul de acces la date.
+ *
+ * Aceleași interogări rulează pe două motoare, ambele SQLite:
+ *   - local și în teste: modulul nativ `node:sqlite`, fără nicio dependență;
+ *   - în producție fără disc (Vercel): Turso prin HTTP, cu clientul pur JS.
+ *
+ * Interfața este asincronă în ambele cazuri, pentru că accesul prin HTTP nu
+ * poate fi sincron.
+ */
 
-/** Deschide (o singură dată) conexiunea la SQLite și aplică schema. */
-export function getDb() {
-  if (db) return db
+/** Tranzacția activă pe firul curent de execuție, dacă există. */
+const activeTx = new AsyncLocalStorage()
+
+let driver = null
+
+/* ---------------------------------------------------------------
+   Driver: node:sqlite (fișier local sau memorie)
+--------------------------------------------------------------- */
+async function createLocalDriver() {
+  const { DatabaseSync } = await import('node:sqlite')
 
   if (config.databaseFile !== ':memory:') {
     fs.mkdirSync(path.dirname(config.databaseFile), { recursive: true })
   }
 
-  db = new DatabaseSync(config.databaseFile)
-  db.exec(fs.readFileSync(path.join(here, 'schema.sql'), 'utf8'))
-  return db
+  const db = new DatabaseSync(config.databaseFile)
+  db.exec('PRAGMA journal_mode = WAL')
+  db.exec('PRAGMA foreign_keys = ON')
+  db.exec(schema())
+
+  const execute = (sql, params = []) => {
+    const statement = db.prepare(sql)
+    if (statement.all) {
+      // `all` funcționează și pentru scriere: întoarce o listă goală.
+      const isRead = /^\s*(select|with|pragma)/i.test(sql)
+      if (isRead) return { rows: statement.all(...params), changes: 0 }
+    }
+    const info = statement.run(...params)
+    return { rows: [], changes: Number(info.changes ?? 0) }
+  }
+
+  return {
+    execute: async (sql, params) => execute(sql, params),
+    begin: async () => {
+      db.exec('BEGIN')
+      return {
+        execute: async (sql, params) => execute(sql, params),
+        commit: async () => db.exec('COMMIT'),
+        rollback: async () => db.exec('ROLLBACK')
+      }
+    },
+    close: async () => db.close()
+  }
 }
 
-/** Rulează mai multe operații într-o singură tranzacție. */
-export function transaction(fn) {
-  const database = getDb()
-  database.exec('BEGIN')
+/* ---------------------------------------------------------------
+   Driver: Turso / libSQL prin HTTP
+--------------------------------------------------------------- */
+async function createRemoteDriver() {
+  const { createClient } = await import('@libsql/client/web')
+
+  const client = createClient({
+    url: config.turso.url,
+    authToken: config.turso.token
+  })
+
+  // Schema se aplică o singură dată; `IF NOT EXISTS` o face idempotentă.
+  await client.executeMultiple(schema())
+
+  const toResult = (result) => ({
+    rows: result.rows.map((row) => ({ ...row })),
+    changes: Number(result.rowsAffected ?? 0)
+  })
+
+  return {
+    execute: async (sql, args = []) => toResult(await client.execute({ sql, args })),
+    begin: async () => {
+      const transaction = await client.transaction('write')
+      return {
+        execute: async (sql, args = []) => toResult(await transaction.execute({ sql, args })),
+        commit: () => transaction.commit(),
+        rollback: () => transaction.rollback()
+      }
+    },
+    close: async () => client.close()
+  }
+}
+
+/** Deschide conexiunea o singură dată și aplică schema. */
+export async function initDb() {
+  if (!driver) {
+    driver = config.turso.url ? await createRemoteDriver() : await createLocalDriver()
+  }
+  return driver
+}
+
+const target = async () => activeTx.getStore() ?? (await initDb())
+
+/* ---------------------------------------------------------------
+   API folosit de servicii
+--------------------------------------------------------------- */
+
+/** Toate rândurile unei interogări. */
+export async function all(sql, params = []) {
+  const { rows } = await (await target()).execute(sql, params)
+  return rows
+}
+
+/** Primul rând sau `null`. */
+export async function get(sql, params = []) {
+  const rows = await all(sql, params)
+  return rows[0] ?? null
+}
+
+/** Instrucțiune de scriere; întoarce numărul de rânduri afectate. */
+export async function run(sql, params = []) {
+  const { changes } = await (await target()).execute(sql, params)
+  return { changes }
+}
+
+/**
+ * Rulează mai multe operații într-o singură tranzacție.
+ * Apelurile `all` / `get` / `run` din interior o folosesc automat.
+ */
+export async function transaction(fn) {
+  if (activeTx.getStore()) return fn()
+
+  const handle = await (await initDb()).begin()
+
   try {
-    const result = fn(database)
-    database.exec('COMMIT')
+    const result = await activeTx.run(handle, fn)
+    await handle.commit()
     return result
   } catch (error) {
-    database.exec('ROLLBACK')
+    await handle.rollback().catch(() => {})
     throw error
   }
 }
 
 /** Închide conexiunea (folosit în teste). */
-export function closeDb() {
-  if (db) {
-    db.close()
-    db = null
+export async function closeDb() {
+  if (driver) {
+    await driver.close()
+    driver = null
   }
 }

@@ -74,17 +74,17 @@ function leaveRoom(socket, projectId) {
 export function attachRealtime(server) {
   wss = new WebSocketServer({ server, path: '/ws' })
 
-  wss.on('connection', (socket, request) => {
+  wss.on('connection', async (socket, request) => {
     const url = new URL(request.url, 'http://localhost')
     const payload = verifyToken(url.searchParams.get('token'))
 
-    if (!payload?.sub || (payload.sid && !isSessionActive(payload.sid))) {
+    if (!payload?.sub || (payload.sid && !(await isSessionActive(payload.sid)))) {
       send(socket, { type: 'error', payload: { message: 'Token invalid' } })
       socket.close(4001, 'unauthorized')
       return
     }
 
-    const user = findUserById(payload.sub)
+    const user = await findUserById(payload.sub)
     if (!user) {
       socket.close(4001, 'unauthorized')
       return
@@ -101,7 +101,7 @@ export function attachRealtime(server) {
       socket.isAlive = true
     })
 
-    socket.on('message', (raw) => {
+    socket.on('message', async (raw) => {
       let message
       try {
         message = JSON.parse(raw.toString())
@@ -111,7 +111,7 @@ export function attachRealtime(server) {
 
       if (message.type === 'subscribe' && typeof message.projectId === 'string') {
         try {
-          requireMembership(message.projectId, socket.user.id)
+          await requireMembership(message.projectId, socket.user.id)
         } catch {
           return send(socket, {
             type: 'error',

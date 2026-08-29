@@ -1,10 +1,10 @@
 import { verifyToken } from '../lib/crypto.js'
-import { HttpError } from '../lib/errors.js'
+import { asyncHandler, HttpError } from '../lib/errors.js'
 import { findUserById, toPublicUser } from '../services/users.js'
 import { isSessionActive } from '../services/sessions.js'
 
 /** Extrage și validează bearer token-ul; populează req.user. */
-export function requireAuth(req, res, next) {
+export const requireAuth = asyncHandler(async (req, res, next) => {
   const header = req.headers.authorization ?? ''
   const token = header.startsWith('Bearer ') ? header.slice(7) : null
 
@@ -13,14 +13,14 @@ export function requireAuth(req, res, next) {
     return next(HttpError.unauthorized('Token lipsă sau expirat'))
   }
 
-  if (payload.sid && !isSessionActive(payload.sid)) {
+  if (payload.sid && !(await isSessionActive(payload.sid))) {
     return next(HttpError.unauthorized('Sesiunea a fost închisă'))
   }
 
-  const user = findUserById(payload.sub)
+  const user = await findUserById(payload.sub)
   if (!user) return next(HttpError.unauthorized('Utilizatorul nu mai există'))
 
   req.user = toPublicUser(user)
   req.sessionId = payload.sid ?? null
   next()
-}
+})

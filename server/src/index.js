@@ -1,10 +1,10 @@
 import http from 'node:http'
 import { createApp } from './app.js'
 import { config } from './config.js'
-import { getDb } from './db/index.js'
+import { initDb } from './db/index.js'
 import { attachRealtime } from './realtime/hub.js'
 
-getDb()
+await initDb()
 
 const server = http.createServer(createApp())
 attachRealtime(server)

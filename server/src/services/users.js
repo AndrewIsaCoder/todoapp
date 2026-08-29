@@ -1,4 +1,4 @@
-import { getDb } from '../db/index.js'
+import { get, run } from '../db/index.js'
 import { avatarHue, hashPassword, newId, verifyPassword } from '../lib/crypto.js'
 import { HttpError } from '../lib/errors.js'
 
@@ -14,17 +14,15 @@ export function toPublicUser(row) {
 }
 
 export function findUserByEmail(email) {
-  return getDb().prepare('SELECT * FROM users WHERE email = ?').get(email.toLowerCase()) ?? null
+  return get('SELECT * FROM users WHERE email = ?', [email.toLowerCase()])
 }
 
 export function findUserById(id) {
-  return getDb().prepare('SELECT * FROM users WHERE id = ?').get(id) ?? null
+  return get('SELECT * FROM users WHERE id = ?', [id])
 }
 
-export function createUser({ email, name, password }) {
-  const db = getDb()
-
-  if (findUserByEmail(email)) {
+export async function createUser({ email, name, password }) {
+  if (await findUserByEmail(email)) {
     throw HttpError.conflict('Există deja un cont cu această adresă de email')
   }
 
@@ -37,16 +35,17 @@ export function createUser({ email, name, password }) {
     created_at: new Date().toISOString()
   }
 
-  db.prepare(
+  await run(
     `INSERT INTO users (id, email, name, password_hash, avatar_hue, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`
-  ).run(user.id, user.email, user.name, user.password_hash, user.avatar_hue, user.created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [user.id, user.email, user.name, user.password_hash, user.avatar_hue, user.created_at]
+  )
 
   return user
 }
 
-export function authenticate({ email, password }) {
-  const user = findUserByEmail(email)
+export async function authenticate({ email, password }) {
+  const user = await findUserByEmail(email)
 
   // Verificăm parola chiar și pentru utilizatori inexistenți, ca timpul de răspuns
   // să nu dezvăluie dacă adresa există în baza de date.

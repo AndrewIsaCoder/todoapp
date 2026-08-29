@@ -24,6 +24,15 @@ export const config = {
   refreshTokenTtl: 30 * 24 * 60 * 60, // 30 de zile
 
   /**
+   * Turso (libSQL) pentru mediile fără disc, ca Vercel.
+   * Dacă URL-ul lipsește, se folosește fișierul SQLite local.
+   */
+  turso: {
+    url: process.env.TURSO_DATABASE_URL ?? '',
+    token: process.env.TURSO_AUTH_TOKEN ?? ''
+  },
+
+  /**
    * Folderul cu clientul construit. Dacă există, același proces servește și
    * interfața, nu doar API-ul — o singură adresă, fără CORS.
    */

@@ -26,7 +26,7 @@ projectsRouter.use(requireAuth)
 projectsRouter.get(
   '/',
   asyncHandler(async (req, res) => {
-    res.json({ projects: listProjects(req.user.id) })
+    res.json({ projects: await listProjects(req.user.id) })
   })
 )
 
@@ -34,24 +34,24 @@ projectsRouter.post(
   '/',
   asyncHandler(async (req, res) => {
     const data = parse(schemas.project, req.body)
-    res.status(201).json({ project: createProject(req.user.id, data) })
+    res.status(201).json({ project: await createProject(req.user.id, data) })
   })
 )
 
 projectsRouter.get(
   '/:projectId',
   asyncHandler(async (req, res) => {
-    const project = requireMembership(req.params.projectId, req.user.id)
-    res.json({ project, members: listMembers(project.id) })
+    const project = await requireMembership(req.params.projectId, req.user.id)
+    res.json({ project, members: await listMembers(project.id) })
   })
 )
 
 projectsRouter.patch(
   '/:projectId',
   asyncHandler(async (req, res) => {
-    requireMembership(req.params.projectId, req.user.id, 'editor')
+    await requireMembership(req.params.projectId, req.user.id, 'editor')
     const changes = parse(schemas.projectUpdate, req.body)
-    const project = updateProject(req.params.projectId, req.user.id, changes)
+    const project = await updateProject(req.params.projectId, req.user.id, changes)
 
     publish(project.id, 'project.updated', { project }, origin(req))
     res.json({ project })
@@ -61,9 +61,9 @@ projectsRouter.patch(
 projectsRouter.delete(
   '/:projectId',
   asyncHandler(async (req, res) => {
-    requireMembership(req.params.projectId, req.user.id, 'owner')
+    await requireMembership(req.params.projectId, req.user.id, 'owner')
     publish(req.params.projectId, 'project.deleted', { projectId: req.params.projectId })
-    deleteProject(req.params.projectId)
+    await deleteProject(req.params.projectId)
     res.status(204).end()
   })
 )
@@ -74,17 +74,17 @@ projectsRouter.delete(
 projectsRouter.get(
   '/:projectId/members',
   asyncHandler(async (req, res) => {
-    requireMembership(req.params.projectId, req.user.id)
-    res.json({ members: listMembers(req.params.projectId) })
+    await requireMembership(req.params.projectId, req.user.id)
+    res.json({ members: await listMembers(req.params.projectId) })
   })
 )
 
 projectsRouter.post(
   '/:projectId/members',
   asyncHandler(async (req, res) => {
-    requireMembership(req.params.projectId, req.user.id, 'owner')
+    await requireMembership(req.params.projectId, req.user.id, 'owner')
     const data = parse(schemas.member, req.body)
-    const members = addMember(req.params.projectId, req.user.id, data)
+    const members = await addMember(req.params.projectId, req.user.id, data)
 
     publish(req.params.projectId, 'members.changed', { members }, origin(req))
     res.status(201).json({ members })
@@ -94,9 +94,9 @@ projectsRouter.post(
 projectsRouter.patch(
   '/:projectId/members/:memberId',
   asyncHandler(async (req, res) => {
-    requireMembership(req.params.projectId, req.user.id, 'owner')
+    await requireMembership(req.params.projectId, req.user.id, 'owner')
     const { role } = parse(schemas.memberRole, req.body)
-    const members = updateMemberRole(
+    const members = await updateMemberRole(
       req.params.projectId,
       req.user.id,
       req.params.memberId,
@@ -111,8 +111,8 @@ projectsRouter.patch(
 projectsRouter.delete(
   '/:projectId/members/:memberId',
   asyncHandler(async (req, res) => {
-    requireMembership(req.params.projectId, req.user.id, 'owner')
-    const members = removeMember(req.params.projectId, req.user.id, req.params.memberId)
+    await requireMembership(req.params.projectId, req.user.id, 'owner')
+    const members = await removeMember(req.params.projectId, req.user.id, req.params.memberId)
 
     publish(req.params.projectId, 'members.changed', { members }, origin(req))
     res.json({ members })
@@ -125,7 +125,7 @@ projectsRouter.delete(
 projectsRouter.get(
   '/:projectId/activity',
   asyncHandler(async (req, res) => {
-    requireMembership(req.params.projectId, req.user.id)
-    res.json({ activity: listActivity(req.params.projectId) })
+    await requireMembership(req.params.projectId, req.user.id)
+    res.json({ activity: await listActivity(req.params.projectId) })
   })
 )
