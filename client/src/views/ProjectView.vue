@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
 import AppAvatar from '@/components/AppAvatar.vue'
@@ -8,6 +8,7 @@ import TaskToolbar from '@/components/TaskToolbar.vue'
 import TaskRow from '@/components/TaskRow.vue'
 import { ApiError } from '@/lib/api'
 import { useProjectsStore } from '@/stores/projects'
+import { useRealtimeStore } from '@/stores/realtime'
 import { useTasksStore } from '@/stores/tasks'
 import { useUiStore } from '@/stores/ui'
 import type { Task } from '@/types'
@@ -16,6 +17,7 @@ const route = useRoute()
 const router = useRouter()
 const projects = useProjectsStore()
 const tasks = useTasksStore()
+const realtime = useRealtimeStore()
 const ui = useUiStore()
 
 const composer = ref<InstanceType<typeof TaskComposer> | null>(null)
@@ -31,6 +33,7 @@ async function loadProject(id: string) {
   try {
     await projects.open(id)
     await tasks.load(id)
+    realtime.subscribe(id)
   } catch (error) {
     loadError.value =
       error instanceof ApiError ? error.message : 'Proiectul nu a putut fi încărcat'
@@ -39,6 +42,10 @@ async function loadProject(id: string) {
 
 onMounted(() => loadProject(projectId.value))
 watch(projectId, (id) => id && loadProject(id))
+onUnmounted(() => realtime.unsubscribe())
+
+/** Membrii conectați chiar acum, pentru inelul verde de pe avatar. */
+const onlineIds = computed(() => new Set(realtime.presence.map((user) => user.id)))
 
 async function toggle(task: Task) {
   try {
@@ -90,13 +97,23 @@ function open(task: Task) {
                 v-for="member in projects.members.slice(0, 4)"
                 :key="member.id"
                 class="head__avatar"
+                :class="{ 'head__avatar--online': onlineIds.has(member.id) }"
                 :name="member.name"
                 :hue="member.avatarHue"
                 :size="24"
-                :title="`${member.name} · ${member.role}`"
+                :title="onlineIds.has(member.id) ? `${member.name} · activ acum` : member.name"
               />
               <span v-if="projects.members.length > 4" class="head__more">
                 +{{ projects.members.length - 4 }}
+              </span>
+
+              <span
+                class="live"
+                :class="`live--${realtime.status}`"
+                :title="realtime.isOnline ? 'Sincronizare activă' : 'Reconectare…'"
+              >
+                <span class="live__dot" />
+                {{ realtime.isOnline ? 'Live' : 'Offline' }}
               </span>
             </div>
           </div>
@@ -209,6 +226,42 @@ function open(task: Task) {
   margin-left: 4px;
   color: var(--text-faint);
   font-size: 11px;
+}
+
+.head__avatar--online {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ok);
+}
+
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: var(--step);
+  color: var(--text-faint);
+  font-size: 11px;
+}
+
+.live__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+
+.live--online .live__dot {
+  background: var(--ok);
+}
+
+.live--offline .live__dot,
+.live--connecting .live__dot {
+  background: var(--warn);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
 }
 
 .head__stats {
