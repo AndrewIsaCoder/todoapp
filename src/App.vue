@@ -112,7 +112,7 @@ export default {
         }}
       </p>
 
-      <ul v-else class="list">
+      <TransitionGroup v-else tag="ul" name="task" class="list">
         <TaskItem
           v-for="task in filteredTasks"
           :key="task.id"
@@ -120,7 +120,7 @@ export default {
           @toggle-complete="toggleComplete"
           @delete-task="deleteTask"
         />
-      </ul>
+      </TransitionGroup>
     </main>
   </div>
 </template>
@@ -154,10 +154,39 @@ export default {
 }
 
 .list {
+  position: relative;
   list-style: none;
   display: flex;
   flex-direction: column;
   gap: var(--step);
+}
+
+.task-enter-active,
+.task-leave-active {
+  transition: opacity 0.22s var(--ease), transform 0.22s var(--ease);
+}
+
+.task-enter-from,
+.task-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.task-leave-active {
+  position: absolute;
+  width: 100%;
+}
+
+.task-move {
+  transition: transform 0.22s var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-enter-active,
+  .task-leave-active,
+  .task-move {
+    transition: none;
+  }
 }
 
 .empty {
