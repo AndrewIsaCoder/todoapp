@@ -1,6 +1,7 @@
 import express from 'express'
 import { config } from './config.js'
 import { errorHandler, notFoundHandler } from './middleware/errors.js'
+import { authRouter } from './routes/auth.js'
 
 /** Construiește aplicația Express (fără să pornească serverul). */
 export function createApp() {
@@ -26,6 +27,8 @@ export function createApp() {
   app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', env: config.env, time: new Date().toISOString() })
   })
+
+  app.use('/api/auth', authRouter)
 
   app.use(notFoundHandler)
   app.use(errorHandler)
