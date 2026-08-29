@@ -56,6 +56,7 @@ async function submit() {
         aria-label="Denumirea sarcinii"
         maxlength="200"
         @input="showError = false"
+        @keydown.enter.prevent="submit"
       />
 
       <div class="composer__controls">

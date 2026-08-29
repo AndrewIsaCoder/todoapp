@@ -14,6 +14,12 @@ interface CreatePayload {
   labelIds?: string[]
 }
 
+/** Modificările trimise spre API: câmpurile scalare ale sarcinii + relațiile ca id-uri. */
+export type TaskChanges = Partial<Omit<Task, 'assignee' | 'labels'>> & {
+  assigneeId?: string | null
+  labelIds?: string[]
+}
+
 const PRIORITY_WEIGHT: Record<Priority, number> = { High: 0, Medium: 1, Low: 2 }
 
 export const useTasksStore = defineStore('tasks', () => {
@@ -172,7 +178,7 @@ export const useTasksStore = defineStore('tasks', () => {
     }
   }
 
-  async function update(taskId: string, changes: Partial<Task> & { labelIds?: string[] }) {
+  async function update(taskId: string, changes: TaskChanges) {
     const previous = tasks.value.find((task) => task.id === taskId)
     if (!previous) return
 
@@ -180,12 +186,14 @@ export const useTasksStore = defineStore('tasks', () => {
     if (changes.labelIds) {
       optimistic.labels = labels.value.filter((label) => changes.labelIds?.includes(label.id))
     }
+    if (changes.assigneeId !== undefined) {
+      const member = changes.assigneeId
+      optimistic.assignee = member ? (previous.assignee?.id === member ? previous.assignee : null) : null
+    }
     upsert(optimistic)
 
     try {
       const body: Record<string, unknown> = { ...changes }
-      delete body.labels
-      delete body.assignee
 
       const data = await api.patch<{ task: Task }>(`/api/tasks/${taskId}`, body)
       upsert(data.task)

@@ -6,6 +6,7 @@ import AppAvatar from '@/components/AppAvatar.vue'
 import TaskComposer from '@/components/TaskComposer.vue'
 import TaskToolbar from '@/components/TaskToolbar.vue'
 import TaskRow from '@/components/TaskRow.vue'
+import TaskDetailPanel from '@/components/TaskDetailPanel.vue'
 import { ApiError } from '@/lib/api'
 import { useProjectsStore } from '@/stores/projects'
 import { useRealtimeStore } from '@/stores/realtime'
@@ -74,6 +75,15 @@ async function remove(task: Task) {
 
 function open(task: Task) {
   router.push({ query: { ...route.query, task: task.id } })
+}
+
+/** Sarcina deschisă în panoul lateral vine din query string, ca să fie link-abilă. */
+const openTaskId = computed(() => (typeof route.query.task === 'string' ? route.query.task : null))
+
+function closePanel() {
+  const query = { ...route.query }
+  delete query.task
+  router.replace({ query })
 }
 </script>
 
@@ -169,6 +179,10 @@ function open(task: Task) {
 
       <p v-else class="state">Se încarcă proiectul…</p>
     </div>
+
+    <Transition name="fade">
+      <TaskDetailPanel v-if="openTaskId" :task-id="openTaskId" @close="closePanel" />
+    </Transition>
   </AppShell>
 </template>
 

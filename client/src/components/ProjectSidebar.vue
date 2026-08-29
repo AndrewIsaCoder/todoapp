@@ -83,6 +83,7 @@ async function submit() {
         class="draft__input"
         placeholder="Numele proiectului"
         maxlength="80"
+        @keydown.enter.prevent="submit"
         @keydown.esc="cancel"
       />
       <div class="draft__colors">
