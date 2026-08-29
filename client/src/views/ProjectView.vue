@@ -7,6 +7,7 @@ import TaskComposer from '@/components/TaskComposer.vue'
 import TaskToolbar from '@/components/TaskToolbar.vue'
 import TaskList from '@/components/TaskList.vue'
 import TaskDetailPanel from '@/components/TaskDetailPanel.vue'
+import ProjectPanel from '@/components/ProjectPanel.vue'
 import { ApiError } from '@/lib/api'
 import { useShortcuts } from '@/lib/shortcuts'
 import { useProjectsStore } from '@/stores/projects'
@@ -25,6 +26,7 @@ const ui = useUiStore()
 const composer = ref<InstanceType<typeof TaskComposer> | null>(null)
 const toolbar = ref<InstanceType<typeof TaskToolbar> | null>(null)
 const loadError = ref('')
+const showProjectPanel = ref(false)
 
 const projectId = computed(() => String(route.params.projectId))
 const project = computed(() => projects.current)
@@ -139,6 +141,19 @@ function closePanel() {
                 +{{ projects.members.length - 4 }}
               </span>
 
+              <button
+                type="button"
+                class="settings"
+                title="Membri, activitate și setări"
+                @click="showProjectPanel = true"
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <circle cx="3" cy="8" r="1.3" /><circle cx="8" cy="8" r="1.3" />
+                  <circle cx="13" cy="8" r="1.3" />
+                </svg>
+                <span class="sr-only">Deschide setările proiectului</span>
+              </button>
+
               <span
                 class="live"
                 :class="`live--${realtime.status}`"
@@ -202,6 +217,10 @@ function closePanel() {
     <Transition name="fade">
       <TaskDetailPanel v-if="openTaskId" :task-id="openTaskId" @close="closePanel" />
     </Transition>
+
+    <Transition name="fade">
+      <ProjectPanel v-if="showProjectPanel" @close="showProjectPanel = false" />
+    </Transition>
   </AppShell>
 </template>
 
@@ -263,6 +282,28 @@ function closePanel() {
 
 .head__avatar--online {
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ok);
+}
+
+.settings {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 6px;
+  border-radius: var(--radius-sm);
+  color: var(--text-faint);
+  transition: all 0.18s var(--ease);
+}
+
+.settings svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.settings:hover {
+  background: var(--surface-hover);
+  color: var(--text);
 }
 
 .live {
