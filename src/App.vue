@@ -1,10 +1,11 @@
 <script>
+import TaskFilters from './components/TaskFilters.vue'
 import TaskForm from './components/TaskForm.vue'
 import TaskItem from './components/TaskItem.vue'
 
 export default {
   name: 'App',
-  components: { TaskForm, TaskItem },
+  components: { TaskFilters, TaskForm, TaskItem },
   data() {
     return {
       tasks: [
@@ -12,7 +13,27 @@ export default {
         { id: 2, title: 'Exersează directivele Vue', completed: false, priority: 'Medium' },
         { id: 3, title: 'Creează aplicația To Do', completed: false, priority: 'Low' }
       ],
-      nextTaskId: 4
+      nextTaskId: 4,
+      statusFilter: 'all',
+      priorityFilter: 'all'
+    }
+  },
+  computed: {
+    filteredTasks() {
+      return this.tasks.filter((task) => {
+        const matchesStatus =
+          this.statusFilter === 'all' ||
+          (this.statusFilter === 'active' && !task.completed) ||
+          (this.statusFilter === 'completed' && task.completed)
+
+        const matchesPriority =
+          this.priorityFilter === 'all' || task.priority === this.priorityFilter
+
+        return matchesStatus && matchesPriority
+      })
+    },
+    remainingCount() {
+      return this.tasks.filter((task) => !task.completed).length
     }
   },
   methods: {
@@ -42,18 +63,30 @@ export default {
     <main class="shell">
       <header class="masthead">
         <h1 class="masthead__title">Sarcini</h1>
-        <p class="masthead__subtitle">Ce ai de făcut astăzi</p>
+        <p class="masthead__subtitle">
+          {{ remainingCount }} {{ remainingCount === 1 ? 'sarcină rămasă' : 'sarcini rămase' }}
+        </p>
       </header>
 
       <TaskForm @add-task="addTask" />
 
-      <p v-if="tasks.length === 0" class="empty">
-        Nu există sarcini. Adaugă prima sarcină mai sus.
+      <TaskFilters
+        v-model:status-filter="statusFilter"
+        v-model:priority-filter="priorityFilter"
+        :visible-count="filteredTasks.length"
+      />
+
+      <p v-if="filteredTasks.length === 0" class="empty">
+        {{
+          tasks.length === 0
+            ? 'Nu există sarcini. Adaugă prima sarcină mai sus.'
+            : 'Nicio sarcină nu corespunde filtrelor alese.'
+        }}
       </p>
 
       <ul v-else class="list">
         <TaskItem
-          v-for="task in tasks"
+          v-for="task in filteredTasks"
           :key="task.id"
           :task="task"
           @toggle-complete="toggleComplete"
