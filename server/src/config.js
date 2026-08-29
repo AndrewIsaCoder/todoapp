@@ -23,6 +23,12 @@ export const config = {
   accessTokenTtl: 15 * 60, // 15 minute
   refreshTokenTtl: 30 * 24 * 60 * 60, // 30 de zile
 
+  /**
+   * Folderul cu clientul construit. Dacă există, același proces servește și
+   * interfața, nu doar API-ul — o singură adresă, fără CORS.
+   */
+  clientDir: process.env.CLIENT_DIR ?? path.join(serverRoot, '..', 'client', 'dist'),
+
   /** Originile acceptate pentru clientul de dezvoltare. */
   clientOrigins: (process.env.CLIENT_ORIGINS ?? 'http://localhost:5173,http://localhost:5174')
     .split(',')

@@ -140,40 +140,70 @@ evenimentelor live.
 
 ## Publicare
 
-Aplicația are două părți care se publică diferit.
+Serverul servește și interfața: dacă folderul `client/dist` există, același proces
+răspunde la `/api`, ține conexiunile WebSocket și trimite paginile aplicației. O singură
+adresă, fără CORS și fără configurări suplimentare.
 
-**Clientul** este un site static. Pe Vercel, configurația din `vercel.json` este deja
-inclusă — proiectul fiind un monorepo, build-ul scrie în `client/dist`, nu în `dist`:
-
-```json
-{
-  "buildCommand": "npm run build",
-  "outputDirectory": "client/dist",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
-}
+```bash
+npm install
+npm run build   # construiește clientul în client/dist
+npm start       # servește tot pe portul din PORT (implicit 3001)
 ```
 
-Regula de `rewrites` este necesară pentru că routerul folosește istoricul browserului:
-fără ea, un refresh pe `/proiecte/<id>` ar întoarce 404.
+### De ce nu merge pe Vercel
 
-**Serverul nu poate rula pe Vercel.** Platformele serverless nu păstrează fișiere între
-cereri (baza SQLite s-ar pierde) și nu țin conexiuni WebSocket deschise (sincronizarea în
-timp real nu ar funcționa). Serverul are nevoie de un host cu proces persistent și disc:
-Railway, Render, Fly.io, o mașină virtuală sau un container Docker.
+Serverul are nevoie de un proces care rulează continuu și de un disc. Platformele
+serverless (Vercel, Netlify) nu păstrează fișiere între cereri — baza SQLite s-ar pierde —
+și nu țin conexiuni WebSocket deschise, deci sincronizarea în timp real nu ar funcționa.
+Ai nevoie de un host cu proces persistent: **Render**, **Railway**, **Fly.io**, un VPS sau
+orice loc unde poți rula containerul.
 
-După ce serverul este publicat, clientul trebuie să știe unde să îl caute. Setează
-variabila la momentul build-ului (în Vercel: *Settings → Environment Variables*):
+### Render
+
+Repo-ul conține `render.yaml`. În dashboard: **Blueprints → New Blueprint Instance**,
+alegi repo-ul, iar Render creează serviciul cu discul și variabilele deja configurate.
+Manual, aceleași setări sunt:
+
+| Setare | Valoare |
+| --- | --- |
+| Build command | `npm install && npm run build` |
+| Start command | `npm start` |
+| Health check | `/api/health` |
+| Disc | montat pe `/var/data` |
+| `JWT_SECRET` | orice șir aleator, lung |
+| `DATABASE_FILE` | `/var/data/taskflow.db` |
+
+Discul este necesar doar dacă vrei ca datele să supraviețuiască. Pe planul gratuit nu
+există discuri: aplicația merge, dar baza se golește la fiecare redeploy — suficient
+pentru o demonstrație.
+
+### Docker (Railway, Fly.io, VPS)
+
+```bash
+docker build -t taskflow .
+docker run -p 3001:3001 -v taskflow-data:/data -e JWT_SECRET=un-secret-lung taskflow
+```
+
+Imaginea construiește clientul, elimină dependențele de dezvoltare și pornește serverul.
+Volumul `/data` păstrează baza SQLite între reporniri.
+
+### Client separat de server
+
+Dacă preferi interfața pe Vercel și serverul în altă parte, `vercel.json` este deja
+configurat (build-ul scrie în `client/dist`, plus regula de `rewrites` fără de care un
+refresh pe `/proiecte/<id>` ar da 404). În acest caz clientul trebuie să știe unde este
+API-ul, setat la momentul build-ului:
 
 ```
 VITE_API_URL=https://adresa-serverului
 ```
 
-Fără ea, clientul cere `/api` de pe propria origine — corect în dezvoltare (unde Vite face
-proxy) și când ambele sunt servite de același host, dar greșit când sunt separate.
 Adaugă și originea clientului în `CLIENT_ORIGINS` pe server, pentru CORS.
 
-Cel mai simplu este să publici totul pe un singur host: `npm run build` produce
-`client/dist`, pe care îl poți servi cu același Node care rulează API-ul.
+### Înainte de prima pornire în producție
+
+Setează `JWT_SECRET`. Altfel se generează unul nou la fiecare repornire și toate
+sesiunile devin invalide.
 
 ---
 
@@ -186,9 +216,9 @@ Cel mai simplu este să publici totul pe un singur host: `npm run build` produce
 | `DATABASE_FILE`  | `data/taskflow.db`            | fișierul SQLite                                  |
 | `CLIENT_ORIGINS` | `http://localhost:5173,…5174` | originile acceptate de CORS                      |
 | `VITE_API_URL`   | gol (aceeași origine)         | adresa API-ului, folosită la build-ul clientului |
+| `CLIENT_DIR`     | `client/dist`                 | folderul cu interfața construită                 |
 
-În producție setează `JWT_SECRET`; altfel se generează unul nou la fiecare repornire și
-toate sesiunile devin invalide.
+Setează `CLIENT_DIR` doar dacă interfața construită stă în altă parte decât `client/dist`.
 
 ---
 
@@ -214,7 +244,10 @@ taskflow/
 │   │   └── db/                 # conexiune + schema SQL
 │   └── test/                   # node:test
 ├── docs/images/                # capturile din acest README
-└── scripts/dev.js              # pornește ambele procese
+├── scripts/dev.js              # pornește ambele procese
+├── Dockerfile                  # imagine cu API + interfață
+├── render.yaml                 # blueprint pentru Render
+└── vercel.json                 # pentru varianta cu client separat
 ```
 
 ---

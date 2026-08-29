@@ -10,6 +10,20 @@ const dateTimeFormatter = new Intl.DateTimeFormat('ro-RO', {
 
 const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate())
 
+/**
+ * Data de azi ca AAAA-LL-ZZ, în fusul local.
+ *
+ * `toISOString()` ar da data în UTC, ceea ce înseamnă ziua greșită în intervalul
+ * dintre miezul nopții local și cel UTC — exact ca valorile din `<input type="date">`,
+ * care sunt tot locale.
+ */
+export function todayIso(): string {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}
+
 /** Diferența în zile calendaristice între o dată AAAA-LL-ZZ și azi. */
 export function daysUntil(isoDate: string): number {
   const [year, month, day] = isoDate.split('-').map(Number)

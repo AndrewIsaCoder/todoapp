@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, reactive, ref } from 'vue'
 import { api } from '@/lib/api'
+import { todayIso } from '@/lib/format'
 import type { Comment, Label, Priority, ProjectColor, Task } from '@/types'
 
 export type StatusFilter = 'all' | 'active' | 'completed'
@@ -80,7 +81,7 @@ export const useTasksStore = defineStore('tasks', () => {
     const total = tasks.value.length
     const done = tasks.value.filter((task) => task.completed).length
     const overdue = tasks.value.filter(
-      (task) => !task.completed && task.dueDate && task.dueDate < today()
+      (task) => !task.completed && task.dueDate && task.dueDate < todayIso()
     ).length
 
     return {
@@ -100,10 +101,6 @@ export const useTasksStore = defineStore('tasks', () => {
       filters.labelId !== 'all' ||
       filters.search.trim() !== ''
   )
-
-  function today() {
-    return new Date().toISOString().slice(0, 10)
-  }
 
   function resetFilters() {
     filters.status = 'all'

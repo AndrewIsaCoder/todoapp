@@ -1,0 +1,23 @@
+# Blueprint pentru Render. Importă repo-ul din dashboard > Blueprints.
+services:
+  - type: web
+    name: taskflow
+    runtime: node
+    # Planul „starter" este necesar pentru discul persistent de mai jos.
+    # Pe planul gratuit șterge secțiunea `disk` și variabila DATABASE_FILE:
+    # aplicația va funcționa, dar datele se pierd la fiecare redeploy.
+    plan: starter
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_FILE
+        value: /var/data/taskflow.db
+    disk:
+      name: taskflow-data
+      mountPath: /var/data
+      sizeGB: 1
