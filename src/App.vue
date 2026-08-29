@@ -3,6 +3,8 @@ import TaskFilters from './components/TaskFilters.vue'
 import TaskForm from './components/TaskForm.vue'
 import TaskItem from './components/TaskItem.vue'
 
+const STORAGE_KEY = 'todoapp.tasks'
+
 export default {
   name: 'App',
   components: { TaskFilters, TaskForm, TaskItem },
@@ -36,7 +38,33 @@ export default {
       return this.tasks.filter((task) => !task.completed).length
     }
   },
+  watch: {
+    tasks: {
+      deep: true,
+      handler(tasks) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks))
+        } catch (error) {
+          console.warn('Sarcinile nu au putut fi salvate local.', error)
+        }
+      }
+    }
+  },
+  created() {
+    this.loadTasks()
+  },
   methods: {
+    loadTasks() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY))
+        if (Array.isArray(saved) && saved.length > 0) {
+          this.tasks = saved
+          this.nextTaskId = Math.max(...saved.map((task) => task.id)) + 1
+        }
+      } catch (error) {
+        console.warn('Sarcinile salvate nu au putut fi citite.', error)
+      }
+    },
     toggleComplete(taskId) {
       const task = this.tasks.find((item) => item.id === taskId)
       if (task) {
