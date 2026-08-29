@@ -16,6 +16,15 @@ export default {
     }
   },
   methods: {
+    toggleComplete(taskId) {
+      const task = this.tasks.find((item) => item.id === taskId)
+      if (task) {
+        task.completed = !task.completed
+      }
+    },
+    deleteTask(taskId) {
+      this.tasks = this.tasks.filter((item) => item.id !== taskId)
+    },
     addTask({ title, priority }) {
       this.tasks.push({
         id: this.nextTaskId++,
@@ -39,7 +48,13 @@ export default {
       <TaskForm @add-task="addTask" />
 
       <ul class="list">
-        <TaskItem v-for="task in tasks" :key="task.id" :task="task" />
+        <TaskItem
+          v-for="task in tasks"
+          :key="task.id"
+          :task="task"
+          @toggle-complete="toggleComplete"
+          @delete-task="deleteTask"
+        />
       </ul>
     </main>
   </div>

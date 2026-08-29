@@ -7,6 +7,7 @@ export default {
       required: true
     }
   },
+  emits: ['toggle-complete', 'delete-task'],
   computed: {
     priorityLabel() {
       const labels = { High: 'Ridicată', Medium: 'Medie', Low: 'Scăzută' }
@@ -14,6 +15,9 @@ export default {
     },
     statusLabel() {
       return this.task.completed ? 'Finalizată' : 'Activă'
+    },
+    toggleLabel() {
+      return this.task.completed ? 'Reactivează' : 'Finalizează'
     }
   }
 }
@@ -21,12 +25,39 @@ export default {
 
 <template>
   <li class="task">
+    <button
+      type="button"
+      class="task__check"
+      :class="{ 'task__check--done': task.completed }"
+      :aria-label="toggleLabel"
+      :title="toggleLabel"
+      @click="$emit('toggle-complete', task.id)"
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M3.5 8.5l3 3 6-6" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </button>
+
     <div class="task__body">
       <p class="task__title">{{ task.title }}</p>
       <div class="task__tags">
         <span class="pill">{{ priorityLabel }}</span>
         <span class="task__status">{{ statusLabel }}</span>
       </div>
+    </div>
+
+    <div class="task__actions">
+      <button type="button" class="action" @click="$emit('toggle-complete', task.id)">
+        {{ toggleLabel }}
+      </button>
+      <button
+        type="button"
+        class="action action--danger"
+        @click="$emit('delete-task', task.id)"
+      >
+        Șterge
+      </button>
     </div>
   </li>
 </template>
@@ -35,12 +66,50 @@ export default {
 .task {
   display: flex;
   align-items: flex-start;
-  gap: calc(var(--step) * 2);
+  gap: calc(var(--step) * 1.5);
   padding: calc(var(--step) * 2);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+  transition: border-color 0.18s var(--ease);
+}
+
+.task:hover {
+  border-color: var(--border-strong);
+}
+
+.task__check {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+  color: transparent;
+  transition: all 0.18s var(--ease);
+}
+
+.task__check svg {
+  width: 12px;
+  height: 12px;
+}
+
+.task__check:hover {
+  border-color: var(--text-soft);
+  color: var(--text-faint);
+}
+
+.task__check--done {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.task__check--done:hover {
+  color: var(--accent-contrast);
 }
 
 .task__body {
@@ -73,5 +142,36 @@ export default {
 .task__status {
   color: var(--text-faint);
   font-size: 12px;
+}
+
+.task__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.action {
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text-faint);
+  font-size: 12px;
+  transition: all 0.18s var(--ease);
+}
+
+.action:hover {
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+.action--danger:hover {
+  color: var(--high);
+}
+
+@media (max-width: 480px) {
+  .task__actions {
+    flex-direction: column;
+    align-items: flex-end;
+  }
 }
 </style>
