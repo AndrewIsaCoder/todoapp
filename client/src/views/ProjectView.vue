@@ -5,7 +5,7 @@ import AppShell from '@/components/AppShell.vue'
 import AppAvatar from '@/components/AppAvatar.vue'
 import TaskComposer from '@/components/TaskComposer.vue'
 import TaskToolbar from '@/components/TaskToolbar.vue'
-import TaskRow from '@/components/TaskRow.vue'
+import TaskList from '@/components/TaskList.vue'
 import TaskDetailPanel from '@/components/TaskDetailPanel.vue'
 import { ApiError } from '@/lib/api'
 import { useProjectsStore } from '@/stores/projects'
@@ -163,18 +163,15 @@ function closePanel() {
           }}
         </p>
 
-        <TransitionGroup v-else tag="ul" name="task" class="list">
-          <TaskRow
-            v-for="task in tasks.visible"
-            :key="task.id"
-            :task="task"
-            :can-edit="projects.canEdit"
-            @toggle="toggle"
-            @remove="remove"
-            @rename="rename"
-            @open="open"
-          />
-        </TransitionGroup>
+        <TaskList
+          v-else
+          :can-edit="projects.canEdit"
+          :selected-id="openTaskId"
+          @toggle="toggle"
+          @remove="remove"
+          @rename="rename"
+          @open="open"
+        />
       </template>
 
       <p v-else class="state">Se încarcă proiectul…</p>
@@ -331,13 +328,6 @@ function closePanel() {
   margin-bottom: calc(var(--step) * 2);
 }
 
-.list {
-  position: relative;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
 
 .state {
   padding: calc(var(--step) * 2);
@@ -357,25 +347,6 @@ function closePanel() {
   color: var(--danger);
 }
 
-.task-enter-active,
-.task-leave-active {
-  transition: opacity 0.22s var(--ease), transform 0.22s var(--ease);
-}
-
-.task-enter-from,
-.task-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
-}
-
-.task-leave-active {
-  position: absolute;
-  width: 100%;
-}
-
-.task-move {
-  transition: transform 0.22s var(--ease);
-}
 
 @media (max-width: 900px) {
   .page {
