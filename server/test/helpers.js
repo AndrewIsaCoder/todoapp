@@ -15,7 +15,7 @@ export async function startTestServer() {
   await new Promise((resolve) => {
     server = app.listen(0, resolve)
   })
-  attachRealtime(server)
+  await attachRealtime(server)
   baseUrl = `http://127.0.0.1:${server.address().port}`
   return baseUrl
 }

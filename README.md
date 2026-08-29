@@ -44,7 +44,7 @@ tag-ul [`assignment05`](../../tree/assignment05).
 | **Proiecte partajate** | Membri cu rol de `owner`, `editor` sau `viewer`; drepturile sunt verificate pe server la fiecare cerere. |
 | **Sarcini** | Titlu, notițe, prioritate, termen, responsabil, etichete și comentarii. |
 | **Ordonare manuală** | Drag & drop cu poziții fracționare, alternativă la tastatură (`Alt` + săgeți) și reechilibrare automată. |
-| **Timp real** | Modificările ajung instant la ceilalți membri prin WebSocket, cu indicator de prezență. |
+| **Timp real** | Modificările ajung instant prin WebSocket, cu indicator de prezență; unde WebSocket nu există (serverless), clientul trece automat pe interogare periodică. |
 | **Interfață optimistă** | Schimbările apar imediat și revin la starea anterioară dacă serverul le respinge. |
 | **Paletă de comenzi** | `Ctrl/Cmd + K` pentru navigare și acțiuni, `N` pentru sarcină nouă, `/` pentru căutare. |
 | **Jurnal de activitate** | Cine, ce și când — per proiect. |
@@ -140,65 +140,68 @@ evenimentelor live.
 
 ## Publicare
 
-Serverul servește și interfața: dacă folderul `client/dist` există, același proces
-răspunde la `/api`, ține conexiunile WebSocket și trimite paginile aplicației. O singură
-adresă, fără CORS și fără configurări suplimentare.
+Aplicația merge în două feluri, cu același cod.
+
+### Varianta 1 — totul pe Vercel
+
+Vercel rulează funcții fără stare: nu au disc propriu și nu pot ține conexiuni
+WebSocket deschise. Codul se adaptează singur:
+
+- **baza de date** este [Turso](https://turso.tech) (tot SQLite, accesat prin HTTP), în
+  locul fișierului local;
+- **sincronizarea** cade automat pe interogare periodică: clientul încearcă WebSocket,
+  vede că nu răspunde și trece pe cereri la 5 secunde. Indicatorul din antet arată
+  „Sincronizat" în loc de „Live", iar prezența („cine e activ acum") nu este disponibilă.
+
+Pași:
+
+1. **Creează baza** pe [turso.tech](https://turso.tech) și notează URL-ul
+   (`libsql://…`) și token-ul.
+2. **Importă repo-ul** în Vercel. Configurația din `vercel.json` este deja completă —
+   build, folderul de ieșire, funcția din `api/` și rutele.
+3. **Adaugă variabilele** în *Settings → Environment Variables*:
+
+   | Variabilă | Valoare |
+   | --- | --- |
+   | `TURSO_DATABASE_URL` | `libsql://numele-bazei-...turso.io` |
+   | `TURSO_AUTH_TOKEN` | token-ul generat de Turso |
+   | `JWT_SECRET` | un șir lung și aleator |
+
+4. **Deploy.** Schema se creează singură la prima cerere.
+
+Fără `TURSO_DATABASE_URL`, funcția ar încerca fișierul local și ar pierde datele la
+fiecare invocare — deci variabila este obligatorie pe Vercel.
+
+### Varianta 2 — un singur server (Render, Railway, Fly.io, VPS)
+
+Aici nu e nevoie de niciun serviciu extern: baza este fișierul SQLite de pe disc, iar
+sincronizarea rămâne prin WebSocket, instant. Serverul servește și interfața, dacă
+`client/dist` există.
 
 ```bash
 npm install
-npm run build   # construiește clientul în client/dist
-npm start       # servește tot pe portul din PORT (implicit 3001)
+npm run build
+npm start
 ```
 
-### De ce nu merge pe Vercel
+**Render:** repo-ul conține `render.yaml`. În dashboard: *Blueprints → New Blueprint
+Instance*. Manual, aceleași setări sunt build `npm install && npm run build`, start
+`npm start`, health check `/api/health`, disc montat pe `/var/data` și
+`DATABASE_FILE=/var/data/taskflow.db`. Fără disc aplicația merge, dar baza se golește la
+fiecare redeploy.
 
-Serverul are nevoie de un proces care rulează continuu și de un disc. Platformele
-serverless (Vercel, Netlify) nu păstrează fișiere între cereri — baza SQLite s-ar pierde —
-și nu țin conexiuni WebSocket deschise, deci sincronizarea în timp real nu ar funcționa.
-Ai nevoie de un host cu proces persistent: **Render**, **Railway**, **Fly.io**, un VPS sau
-orice loc unde poți rula containerul.
-
-### Render
-
-Repo-ul conține `render.yaml`. În dashboard: **Blueprints → New Blueprint Instance**,
-alegi repo-ul, iar Render creează serviciul cu discul și variabilele deja configurate.
-Manual, aceleași setări sunt:
-
-| Setare | Valoare |
-| --- | --- |
-| Build command | `npm install && npm run build` |
-| Start command | `npm start` |
-| Health check | `/api/health` |
-| Disc | montat pe `/var/data` |
-| `JWT_SECRET` | orice șir aleator, lung |
-| `DATABASE_FILE` | `/var/data/taskflow.db` |
-
-Discul este necesar doar dacă vrei ca datele să supraviețuiască. Pe planul gratuit nu
-există discuri: aplicația merge, dar baza se golește la fiecare redeploy — suficient
-pentru o demonstrație.
-
-### Docker (Railway, Fly.io, VPS)
+**Docker:**
 
 ```bash
 docker build -t taskflow .
 docker run -p 3001:3001 -v taskflow-data:/data -e JWT_SECRET=un-secret-lung taskflow
 ```
 
-Imaginea construiește clientul, elimină dependențele de dezvoltare și pornește serverul.
-Volumul `/data` păstrează baza SQLite între reporniri.
-
 ### Client separat de server
 
-Dacă preferi interfața pe Vercel și serverul în altă parte, `vercel.json` este deja
-configurat (build-ul scrie în `client/dist`, plus regula de `rewrites` fără de care un
-refresh pe `/proiecte/<id>` ar da 404). În acest caz clientul trebuie să știe unde este
-API-ul, setat la momentul build-ului:
-
-```
-VITE_API_URL=https://adresa-serverului
-```
-
-Adaugă și originea clientului în `CLIENT_ORIGINS` pe server, pentru CORS.
+Dacă vrei interfața pe Vercel și serverul în altă parte, setează la build
+`VITE_API_URL=https://adresa-serverului` și adaugă originea clientului în
+`CLIENT_ORIGINS` pe server, pentru CORS.
 
 ### Înainte de prima pornire în producție
 
@@ -213,7 +216,9 @@ sesiunile devin invalide.
 | ---------------- | ----------------------------- | ------------------------------------------------ |
 | `PORT`           | `3001`                        | portul API-ului                                  |
 | `JWT_SECRET`     | generat la pornire            | secretul pentru semnarea token-urilor            |
-| `DATABASE_FILE`  | `data/taskflow.db`            | fișierul SQLite                                  |
+| `DATABASE_FILE`  | `data/taskflow.db`            | fișierul SQLite (când nu se folosește Turso)      |
+| `TURSO_DATABASE_URL` | gol                       | baza Turso; dacă lipsește, se folosește fișierul  |
+| `TURSO_AUTH_TOKEN` | gol                         | token-ul Turso                                    |
 | `CLIENT_ORIGINS` | `http://localhost:5173,…5174` | originile acceptate de CORS                      |
 | `VITE_API_URL`   | gol (aceeași origine)         | adresa API-ului, folosită la build-ul clientului |
 | `CLIENT_DIR`     | `client/dist`                 | folderul cu interfața construită                 |
@@ -243,11 +248,12 @@ taskflow/
 │   │   ├── lib/                # scrypt, JWT, validare (zod)
 │   │   └── db/                 # conexiune + schema SQL
 │   └── test/                   # node:test
+├── api/index.js                # punctul de intrare pentru Vercel (funcție serverless)
 ├── docs/images/                # capturile din acest README
 ├── scripts/dev.js              # pornește ambele procese
 ├── Dockerfile                  # imagine cu API + interfață
 ├── render.yaml                 # blueprint pentru Render
-└── vercel.json                 # pentru varianta cu client separat
+└── vercel.json                 # rute și build pentru Vercel
 ```
 
 ---
@@ -305,8 +311,11 @@ aplicată local.
 
 ## Decizii de implementare
 
-- **`node:sqlite` în locul unui driver extern** — zero dependențe native, deci `npm install`
-  funcționează identic pe Windows, macOS și Linux.
+- **Două motoare pentru aceleași interogări** — local rulează modulul nativ `node:sqlite`
+  (zero dependențe compilate), iar în medii fără disc aceleași interogări merg pe Turso
+  prin HTTP. Ambele sunt SQLite, deci schema și SQL-ul rămân neschimbate.
+- **Sincronizare cu revenire automată** — clientul preferă WebSocket, dar dacă serverul nu
+  îl acceptă trece singur pe interogare periodică, fără configurare.
 - **JWT semnat manual cu `node:crypto`** — HS256 în ~40 de linii, cu comparație în timp
   constant; nu era nevoie de o bibliotecă întreagă pentru un singur algoritm.
 - **Poziții fracționare pentru ordonare** — mutarea unei sarcini modifică un singur rând

@@ -60,6 +60,22 @@ watch(
   { deep: true }
 )
 
+/**
+ * Eticheta de stare: „Live" când modificările vin prin WebSocket, „Sincronizat"
+ * când serverul nu acceptă WebSocket și cerem periodic modificările.
+ */
+const liveLabel = computed(() => {
+  if (realtime.status === 'online') return 'Live'
+  if (realtime.status === 'polling') return 'Sincronizat'
+  return 'Offline'
+})
+
+const liveHint = computed(() => {
+  if (realtime.status === 'online') return 'Modificările colegilor apar instant'
+  if (realtime.status === 'polling') return 'Modificările colegilor apar în câteva secunde'
+  return 'Reconectare…'
+})
+
 /** Membrii conectați chiar acum, pentru inelul verde de pe avatar. */
 const onlineIds = computed(() => new Set(realtime.presence.map((user) => user.id)))
 
@@ -157,10 +173,10 @@ function closePanel() {
               <span
                 class="live"
                 :class="`live--${realtime.status}`"
-                :title="realtime.isOnline ? 'Sincronizare activă' : 'Reconectare…'"
+                :title="liveHint"
               >
                 <span class="live__dot" />
-                {{ realtime.isOnline ? 'Live' : 'Offline' }}
+                {{ liveLabel }}
               </span>
             </div>
           </div>
@@ -324,6 +340,11 @@ function closePanel() {
 
 .live--online .live__dot {
   background: var(--ok);
+}
+
+.live--polling .live__dot {
+  background: var(--ok);
+  opacity: 0.65;
 }
 
 .live--offline .live__dot,

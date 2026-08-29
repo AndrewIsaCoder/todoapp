@@ -30,6 +30,22 @@ export const useTasksStore = defineStore('tasks', () => {
   const loading = ref(false)
   const projectId = ref<string | null>(null)
 
+  /**
+   * Câte modificări sunt trimise chiar acum spre server. Cât timp este peste
+   * zero, interogarea periodică nu suprascrie starea locală optimistă.
+   */
+  const pendingWrites = ref(0)
+
+  /** Marchează o operație de scriere cât timp este în desfășurare. */
+  async function tracked<T>(operation: () => Promise<T>): Promise<T> {
+    pendingWrites.value += 1
+    try {
+      return await operation()
+    } finally {
+      pendingWrites.value -= 1
+    }
+  }
+
   const filters = reactive({
     status: 'all' as StatusFilter,
     priority: 'all' as PriorityFilter,
@@ -161,7 +177,9 @@ export const useTasksStore = defineStore('tasks', () => {
     tasks.value.push(optimistic)
 
     try {
-      const data = await api.post<{ task: Task }>(`/api/projects/${id}/tasks`, payload)
+      const data = await tracked(() =>
+        api.post<{ task: Task }>(`/api/projects/${id}/tasks`, payload)
+      )
 
       // Înlocuim rândul optimist pe loc, ca lista să nu sară.
       const index = tasks.value.findIndex((task) => task.id === optimistic.id)
@@ -192,7 +210,7 @@ export const useTasksStore = defineStore('tasks', () => {
     try {
       const body: Record<string, unknown> = { ...changes }
 
-      const data = await api.patch<{ task: Task }>(`/api/tasks/${taskId}`, body)
+      const data = await tracked(() => api.patch<{ task: Task }>(`/api/tasks/${taskId}`, body))
       upsert(data.task)
       return data.task
     } catch (error) {
@@ -208,7 +226,7 @@ export const useTasksStore = defineStore('tasks', () => {
     drop(taskId)
 
     try {
-      await api.delete(`/api/tasks/${taskId}`)
+      await tracked(() => api.delete(`/api/tasks/${taskId}`))
     } catch (error) {
       if (previous) upsert(previous)
       throw error
@@ -231,10 +249,12 @@ export const useTasksStore = defineStore('tasks', () => {
     task.position = computePosition(after?.position ?? null, before?.position ?? null)
 
     try {
-      const data = await api.post<{ tasks: Task[] }>(`/api/tasks/${taskId}/move`, {
-        afterTaskId: after?.id ?? null,
-        beforeTaskId: before?.id ?? null
-      })
+      const data = await tracked(() =>
+        api.post<{ tasks: Task[] }>(`/api/tasks/${taskId}/move`, {
+          afterTaskId: after?.id ?? null,
+          beforeTaskId: before?.id ?? null
+        })
+      )
       tasks.value = data.tasks
     } catch (error) {
       task.position = previousPosition
@@ -277,7 +297,9 @@ export const useTasksStore = defineStore('tasks', () => {
   }
 
   async function addComment(taskId: string, body: string) {
-    const data = await api.post<{ comments: Comment[] }>(`/api/tasks/${taskId}/comments`, { body })
+    const data = await tracked(() =>
+      api.post<{ comments: Comment[] }>(`/api/tasks/${taskId}/comments`, { body })
+    )
     comments[taskId] = data.comments
 
     const task = tasks.value.find((item) => item.id === taskId)
@@ -319,6 +341,7 @@ export const useTasksStore = defineStore('tasks', () => {
     comments,
     loading,
     projectId,
+    pendingWrites,
     filters,
     ordered,
     visible,

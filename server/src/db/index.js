@@ -1,11 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { config } from '../config.js'
-
-const here = path.dirname(fileURLToPath(import.meta.url))
-const schema = () => fs.readFileSync(path.join(here, 'schema.sql'), 'utf8')
+import { SCHEMA } from './schema.js'
 
 /**
  * Stratul de acces la date.
@@ -36,7 +33,7 @@ async function createLocalDriver() {
   const db = new DatabaseSync(config.databaseFile)
   db.exec('PRAGMA journal_mode = WAL')
   db.exec('PRAGMA foreign_keys = ON')
-  db.exec(schema())
+  db.exec(SCHEMA)
 
   const execute = (sql, params = []) => {
     const statement = db.prepare(sql)
@@ -75,7 +72,7 @@ async function createRemoteDriver() {
   })
 
   // Schema se aplică o singură dată; `IF NOT EXISTS` o face idempotentă.
-  await client.executeMultiple(schema())
+  await client.executeMultiple(SCHEMA)
 
   const toResult = (result) => ({
     rows: result.rows.map((row) => ({ ...row })),

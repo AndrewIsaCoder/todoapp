@@ -1,4 +1,3 @@
-import { WebSocketServer } from 'ws'
 import { verifyToken } from '../lib/crypto.js'
 import { findUserById, toPublicUser } from '../services/users.js'
 import { isSessionActive } from '../services/sessions.js'
@@ -70,8 +69,14 @@ function leaveRoom(socket, projectId) {
   }
 }
 
-/** Atașează serverul WebSocket la serverul HTTP existent. */
-export function attachRealtime(server) {
+/**
+ * Atașează serverul WebSocket la serverul HTTP existent.
+ *
+ * `ws` este importat abia aici, ca mediile fără server persistent (Vercel) să
+ * nu îl încarce degeaba — acolo clientul trece oricum pe interogare periodică.
+ */
+export async function attachRealtime(server) {
+  const { WebSocketServer } = await import('ws')
   wss = new WebSocketServer({ server, path: '/ws' })
 
   wss.on('connection', async (socket, request) => {

@@ -7,7 +7,7 @@ import { attachRealtime } from './realtime/hub.js'
 await initDb()
 
 const server = http.createServer(createApp())
-attachRealtime(server)
+await attachRealtime(server)
 
 server.listen(config.port, () => {
   console.log(`API TaskFlow ascultă pe http://localhost:${config.port}`)

@@ -1,3 +1,10 @@
+/**
+ * Schema bazei de date.
+ *
+ * Este ținută în cod, nu într-un fișier `.sql`, pentru că în mediile serverless
+ * fișierele necitite prin `import` pot lipsi din pachetul funcției.
+ */
+export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id            TEXT PRIMARY KEY,
   email         TEXT NOT NULL UNIQUE,
@@ -92,3 +99,4 @@ CREATE TABLE IF NOT EXISTS activity (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_activity_project ON activity(project_id, created_at DESC);
+`
