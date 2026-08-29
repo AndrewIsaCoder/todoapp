@@ -47,7 +47,11 @@ export default {
 
       <TaskForm @add-task="addTask" />
 
-      <ul class="list">
+      <p v-if="tasks.length === 0" class="empty">
+        Nu există sarcini. Adaugă prima sarcină mai sus.
+      </p>
+
+      <ul v-else class="list">
         <TaskItem
           v-for="task in tasks"
           :key="task.id"
@@ -93,6 +97,15 @@ export default {
   display: flex;
   flex-direction: column;
   gap: var(--step);
+}
+
+.empty {
+  padding: calc(var(--step) * 5) calc(var(--step) * 2);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-faint);
+  font-size: 14px;
+  text-align: center;
 }
 
 </style>

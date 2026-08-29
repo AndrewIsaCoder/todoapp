@@ -18,13 +18,25 @@ export default {
     },
     toggleLabel() {
       return this.task.completed ? 'Reactivează' : 'Finalizează'
+    },
+    isHighPriority() {
+      return this.task.priority === 'High'
+    },
+    priorityClass() {
+      return `pill--${this.task.priority.toLowerCase()}`
     }
   }
 }
 </script>
 
 <template>
-  <li class="task">
+  <li
+    class="task"
+    :class="{
+      'task--done': task.completed,
+      'task--high': isHighPriority && !task.completed
+    }"
+  >
     <button
       type="button"
       class="task__check"
@@ -42,8 +54,8 @@ export default {
     <div class="task__body">
       <p class="task__title">{{ task.title }}</p>
       <div class="task__tags">
-        <span class="pill">{{ priorityLabel }}</span>
-        <span class="task__status">{{ statusLabel }}</span>
+        <span class="pill" :class="priorityClass">{{ priorityLabel }}</span>
+        <span v-show="task.completed" class="task__status">{{ statusLabel }}</span>
       </div>
     </div>
 
@@ -77,6 +89,22 @@ export default {
 
 .task:hover {
   border-color: var(--border-strong);
+}
+
+.task--high {
+  border-left: 2px solid var(--high);
+}
+
+.task--done {
+  background: var(--surface-soft);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.task--done .task__title {
+  color: var(--text-faint);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
 }
 
 .task__check {
@@ -137,6 +165,27 @@ export default {
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.02em;
+}
+
+.pill--high {
+  background: var(--high-soft);
+  color: var(--high);
+}
+
+.pill--medium {
+  background: var(--medium-soft);
+  color: var(--medium);
+}
+
+.pill--low {
+  background: var(--low-soft);
+  color: var(--low);
+}
+
+.task--done .pill {
+  background: transparent;
+  color: var(--text-faint);
+  padding-left: 0;
 }
 
 .task__status {
