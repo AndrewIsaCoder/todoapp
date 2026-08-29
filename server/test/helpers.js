@@ -1,6 +1,4 @@
-process.env.NODE_ENV = 'test'
-process.env.DATABASE_FILE = ':memory:'
-process.env.JWT_SECRET = 'test-secret-pentru-teste'
+import './env.js'
 
 import { createApp } from '../src/app.js'
 import { closeDb, getDb } from '../src/db/index.js'

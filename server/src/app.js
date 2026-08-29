@@ -2,6 +2,7 @@ import express from 'express'
 import { config } from './config.js'
 import { errorHandler, notFoundHandler } from './middleware/errors.js'
 import { authRouter } from './routes/auth.js'
+import { projectsRouter } from './routes/projects.js'
 
 /** Construiește aplicația Express (fără să pornească serverul). */
 export function createApp() {
@@ -29,6 +30,7 @@ export function createApp() {
   })
 
   app.use('/api/auth', authRouter)
+  app.use('/api/projects', projectsRouter)
 
   app.use(notFoundHandler)
   app.use(errorHandler)
