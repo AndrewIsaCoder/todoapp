@@ -8,6 +8,7 @@ import TaskToolbar from '@/components/TaskToolbar.vue'
 import TaskList from '@/components/TaskList.vue'
 import TaskDetailPanel from '@/components/TaskDetailPanel.vue'
 import { ApiError } from '@/lib/api'
+import { useShortcuts } from '@/lib/shortcuts'
 import { useProjectsStore } from '@/stores/projects'
 import { useRealtimeStore } from '@/stores/realtime'
 import { useTasksStore } from '@/stores/tasks'
@@ -22,6 +23,7 @@ const realtime = useRealtimeStore()
 const ui = useUiStore()
 
 const composer = ref<InstanceType<typeof TaskComposer> | null>(null)
+const toolbar = ref<InstanceType<typeof TaskToolbar> | null>(null)
 const loadError = ref('')
 
 const projectId = computed(() => String(route.params.projectId))
@@ -44,6 +46,17 @@ async function loadProject(id: string) {
 onMounted(() => loadProject(projectId.value))
 watch(projectId, (id) => id && loadProject(id))
 onUnmounted(() => realtime.unsubscribe())
+
+// Contoarele din bara laterală urmează sarcinile încărcate în proiectul deschis.
+watch(
+  () => tasks.stats,
+  (stats) => {
+    if (tasks.projectId) {
+      projects.syncCounts(tasks.projectId, { taskCount: stats.total, openTaskCount: stats.open })
+    }
+  },
+  { deep: true }
+)
 
 /** Membrii conectați chiar acum, pentru inelul verde de pe avatar. */
 const onlineIds = computed(() => new Set(realtime.presence.map((user) => user.id)))
@@ -79,6 +92,15 @@ function open(task: Task) {
 
 /** Sarcina deschisă în panoul lateral vine din query string, ca să fie link-abilă. */
 const openTaskId = computed(() => (typeof route.query.task === 'string' ? route.query.task : null))
+
+useShortcuts({
+  onPalette: () => ui.toggleCommandPalette(),
+  onNewTask: () => composer.value?.focus(),
+  onSearch: () => toolbar.value?.focusSearch(),
+  onEscape: () => {
+    if (ui.sidebarOpen) ui.toggleSidebar(false)
+  }
+})
 
 function closePanel() {
   const query = { ...route.query }
@@ -151,7 +173,7 @@ function closePanel() {
         <TaskComposer v-if="projects.canEdit" ref="composer" class="composer" />
         <p v-else class="readonly">Ai doar drept de vizualizare în acest proiect.</p>
 
-        <TaskToolbar class="toolbar" />
+        <TaskToolbar ref="toolbar" class="toolbar" />
 
         <p v-if="tasks.loading" class="state">Se încarcă sarcinile…</p>
 

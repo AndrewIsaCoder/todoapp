@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, watch } from 'vue'
+import CommandPalette from '@/components/CommandPalette.vue'
 import ToastStack from '@/components/ToastStack.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useRealtimeStore } from '@/stores/realtime'
@@ -26,5 +27,6 @@ watch(
     </Transition>
   </RouterView>
 
+  <CommandPalette v-if="auth.isAuthenticated" />
   <ToastStack />
 </template>

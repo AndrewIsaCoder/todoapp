@@ -46,6 +46,15 @@ export const useProjectsStore = defineStore('projects', () => {
     else items.value[index] = { ...items.value[index], ...project }
   }
 
+  /** Ține contoarele din listă și din bara laterală la zi cu sarcinile încărcate. */
+  function syncCounts(projectId: string, counts: { taskCount: number; openTaskCount: number }) {
+    const project = items.value.find((item) => item.id === projectId)
+    if (!project) return
+
+    project.taskCount = counts.taskCount
+    project.openTaskCount = counts.openTaskCount
+  }
+
   function drop(projectId: string) {
     items.value = items.value.filter((project) => project.id !== projectId)
     if (currentId.value === projectId) currentId.value = null
@@ -122,6 +131,7 @@ export const useProjectsStore = defineStore('projects', () => {
     fetchAll,
     open,
     upsert,
+    syncCounts,
     drop,
     create,
     update,

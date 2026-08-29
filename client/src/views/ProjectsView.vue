@@ -4,6 +4,7 @@ import AppShell from '@/components/AppShell.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useProjectsStore } from '@/stores/projects'
 import { useUiStore } from '@/stores/ui'
+import { useShortcuts } from '@/lib/shortcuts'
 
 const auth = useAuthStore()
 const projects = useProjectsStore()
@@ -28,6 +29,11 @@ const totals = computed(() => ({
 }))
 
 const roleLabel = { owner: 'Proprietar', editor: 'Editor', viewer: 'Vizualizare' } as const
+
+useShortcuts({
+  onPalette: () => ui.toggleCommandPalette(),
+  onEscape: () => ui.toggleSidebar(false)
+})
 </script>
 
 <template>

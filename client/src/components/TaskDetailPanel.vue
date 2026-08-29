@@ -58,8 +58,8 @@ watch(
 function onKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape') return
 
-  const target = event.target as HTMLElement | null
-  if (target?.matches('input, textarea, select')) {
+  const target = event.target
+  if (target instanceof HTMLElement && target.matches('input, textarea, select')) {
     target.blur()
     return
   }
