@@ -67,6 +67,43 @@ permisiunile pe roluri, ordonarea sarcinilor și difuzarea prin WebSocket. Teste
 client acoperă filtrarea, statisticile, actualizările optimiste cu rollback și aplicarea
 evenimentelor live.
 
+## Publicare
+
+Aplicația are două părți care se publică diferit.
+
+**Clientul** este un site static. Pe Vercel, configurația din `vercel.json` este deja
+inclusă — proiectul fiind un monorepo, build-ul scrie în `client/dist`, nu în `dist`:
+
+```json
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "client/dist",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}
+```
+
+Regula de `rewrites` este necesară pentru că routerul folosește istoricul browserului:
+fără ea, un refresh pe `/proiecte/<id>` ar întoarce 404.
+
+**Serverul nu poate rula pe Vercel.** Platformele serverless nu păstrează fișiere între
+cereri (baza SQLite s-ar pierde) și nu țin conexiuni WebSocket deschise (sincronizarea în
+timp real nu ar funcționa). Serverul are nevoie de un host cu proces persistent și disc:
+Railway, Render, Fly.io, o mașină virtuală sau un container Docker.
+
+După ce serverul este publicat, clientul trebuie să știe unde să îl caute. Setează
+variabila la momentul build-ului (în Vercel: *Settings → Environment Variables*):
+
+```
+VITE_API_URL=https://adresa-serverului
+```
+
+Fără ea, clientul cere `/api` de pe propria origine — corect în dezvoltare (unde Vite face
+proxy) și când ambele sunt servite de același host, dar greșit când sunt separate.
+Adaugă și originea clientului în `CLIENT_ORIGINS` pe server, pentru CORS.
+
+Cel mai simplu este să publici totul pe un singur host: `npm run build` produce
+`client/dist`, pe care îl poți servi cu același Node care rulează API-ul.
+
 ## Variabile de mediu
 
 | Variabilă        | Implicit                      | Rol                                          |
@@ -75,6 +112,7 @@ evenimentelor live.
 | `JWT_SECRET`     | generat la pornire            | secretul pentru semnarea token-urilor        |
 | `DATABASE_FILE`  | `data/taskflow.db`            | fișierul SQLite                              |
 | `CLIENT_ORIGINS` | `http://localhost:5173,…5174` | originile acceptate de CORS                  |
+| `VITE_API_URL`   | gol (aceeași origine)         | adresa API-ului, folosită la build-ul clientului |
 
 În producție setează `JWT_SECRET`; altfel se generează unul nou la fiecare repornire și
 toate sesiunile devin invalide.

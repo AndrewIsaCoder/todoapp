@@ -1,3 +1,4 @@
+import { apiUrl } from '@/lib/config'
 import type { AuthResponse } from '@/types'
 
 const STORAGE_KEY = 'taskflow.session'
@@ -72,7 +73,7 @@ async function refreshSession(): Promise<boolean> {
 
   refreshInFlight ??= (async () => {
     try {
-      const response = await fetch('/api/auth/refresh', {
+      const response = await fetch(apiUrl('/api/auth/refresh'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken: session?.refreshToken })
@@ -116,7 +117,7 @@ export async function request<T>(
   if (session?.accessToken) headers.Authorization = `Bearer ${session.accessToken}`
   if (connectionId) headers['X-Connection-Id'] = connectionId
 
-  const response = await fetch(path, {
+  const response = await fetch(apiUrl(path), {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body)

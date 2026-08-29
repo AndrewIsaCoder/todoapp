@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { getSession, setConnectionId } from '@/lib/api'
+import { socketUrl } from '@/lib/config'
 import { useProjectsStore } from '@/stores/projects'
 import { useTasksStore } from '@/stores/tasks'
 import { useUiStore } from '@/stores/ui'
@@ -24,18 +25,13 @@ export const useRealtimeStore = defineStore('realtime', () => {
 
   const isOnline = computed(() => status.value === 'online')
 
-  function socketUrl(token: string) {
-    const protocol = location.protocol === 'https:' ? 'wss' : 'ws'
-    return `${protocol}://${location.host}/ws?token=${encodeURIComponent(token)}`
-  }
-
   function connect() {
     const token = getSession()?.accessToken
     if (!token || socket) return
 
     manuallyClosed = false
     status.value = 'connecting'
-    socket = new WebSocket(socketUrl(token))
+    socket = new WebSocket(socketUrl(`/ws?token=${encodeURIComponent(token)}`))
 
     socket.addEventListener('open', () => {
       attempt = 0
