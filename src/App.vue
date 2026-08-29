@@ -1,16 +1,28 @@
 <script>
+import TaskForm from './components/TaskForm.vue'
 import TaskItem from './components/TaskItem.vue'
 
 export default {
   name: 'App',
-  components: { TaskItem },
+  components: { TaskForm, TaskItem },
   data() {
     return {
       tasks: [
         { id: 1, title: 'Învață bazele Vue', completed: true, priority: 'High' },
         { id: 2, title: 'Exersează directivele Vue', completed: false, priority: 'Medium' },
         { id: 3, title: 'Creează aplicația To Do', completed: false, priority: 'Low' }
-      ]
+      ],
+      nextTaskId: 4
+    }
+  },
+  methods: {
+    addTask({ title, priority }) {
+      this.tasks.push({
+        id: this.nextTaskId++,
+        title,
+        completed: false,
+        priority
+      })
     }
   }
 }
@@ -23,6 +35,8 @@ export default {
         <h1 class="masthead__title">Sarcini</h1>
         <p class="masthead__subtitle">Ce ai de făcut astăzi</p>
       </header>
+
+      <TaskForm @add-task="addTask" />
 
       <ul class="list">
         <TaskItem v-for="task in tasks" :key="task.id" :task="task" />
