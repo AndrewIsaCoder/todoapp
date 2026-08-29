@@ -1,6 +1,322 @@
 <script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import AppShell from '@/components/AppShell.vue'
+import AppAvatar from '@/components/AppAvatar.vue'
+import TaskComposer from '@/components/TaskComposer.vue'
+import TaskToolbar from '@/components/TaskToolbar.vue'
+import TaskRow from '@/components/TaskRow.vue'
+import { ApiError } from '@/lib/api'
+import { useProjectsStore } from '@/stores/projects'
+import { useTasksStore } from '@/stores/tasks'
+import { useUiStore } from '@/stores/ui'
+import type { Task } from '@/types'
+
+const route = useRoute()
+const router = useRouter()
+const projects = useProjectsStore()
+const tasks = useTasksStore()
+const ui = useUiStore()
+
+const composer = ref<InstanceType<typeof TaskComposer> | null>(null)
+const loadError = ref('')
+
+const projectId = computed(() => String(route.params.projectId))
+const project = computed(() => projects.current)
+
+async function loadProject(id: string) {
+  loadError.value = ''
+  tasks.reset()
+
+  try {
+    await projects.open(id)
+    await tasks.load(id)
+  } catch (error) {
+    loadError.value =
+      error instanceof ApiError ? error.message : 'Proiectul nu a putut fi încărcat'
+  }
+}
+
+onMounted(() => loadProject(projectId.value))
+watch(projectId, (id) => id && loadProject(id))
+
+async function toggle(task: Task) {
+  try {
+    await tasks.toggle(task)
+  } catch (error) {
+    ui.error(error instanceof ApiError ? error.message : 'Modificarea nu a fost salvată')
+  }
+}
+
+async function rename(task: Task, title: string) {
+  try {
+    await tasks.update(task.id, { title })
+  } catch (error) {
+    ui.error(error instanceof ApiError ? error.message : 'Redenumirea nu a fost salvată')
+  }
+}
+
+async function remove(task: Task) {
+  try {
+    await tasks.remove(task.id)
+    ui.notify(`„${task.title}” a fost ștearsă`)
+  } catch (error) {
+    ui.error(error instanceof ApiError ? error.message : 'Sarcina nu a putut fi ștearsă')
+  }
+}
+
+function open(task: Task) {
+  router.push({ query: { ...route.query, task: task.id } })
+}
 </script>
 
 <template>
-  <div style="padding: 40px">Proiect</div>
+  <AppShell>
+    <div class="page">
+      <button type="button" class="drawer-toggle btn btn--outline" @click="ui.toggleSidebar(true)">
+        Proiecte
+      </button>
+
+      <p v-if="loadError" class="state state--error">{{ loadError }}</p>
+
+      <template v-else-if="project">
+        <header class="head">
+          <div class="head__row">
+            <span class="dot" :style="{ background: `var(--color-${project.color})` }" />
+            <h1 class="head__title">{{ project.name }}</h1>
+
+            <div class="head__people">
+              <AppAvatar
+                v-for="member in projects.members.slice(0, 4)"
+                :key="member.id"
+                class="head__avatar"
+                :name="member.name"
+                :hue="member.avatarHue"
+                :size="24"
+                :title="`${member.name} · ${member.role}`"
+              />
+              <span v-if="projects.members.length > 4" class="head__more">
+                +{{ projects.members.length - 4 }}
+              </span>
+            </div>
+          </div>
+
+          <div class="head__stats">
+            <span>{{ tasks.stats.open }} deschise</span>
+            <span>{{ tasks.stats.done }} finalizate</span>
+            <span v-if="tasks.stats.overdue" class="head__overdue">
+              {{ tasks.stats.overdue }} întârziate
+            </span>
+            <span class="head__progress">{{ tasks.stats.progress }}%</span>
+          </div>
+
+          <div class="bar">
+            <span
+              class="bar__fill"
+              :style="{
+                width: `${tasks.stats.progress}%`,
+                background: `var(--color-${project.color})`
+              }"
+            />
+          </div>
+        </header>
+
+        <TaskComposer v-if="projects.canEdit" ref="composer" class="composer" />
+        <p v-else class="readonly">Ai doar drept de vizualizare în acest proiect.</p>
+
+        <TaskToolbar class="toolbar" />
+
+        <p v-if="tasks.loading" class="state">Se încarcă sarcinile…</p>
+
+        <p v-else-if="!tasks.visible.length" class="state state--empty">
+          {{
+            tasks.tasks.length === 0
+              ? 'Niciun task în acest proiect. Adaugă primul mai sus.'
+              : 'Niciun task nu corespunde filtrelor alese.'
+          }}
+        </p>
+
+        <TransitionGroup v-else tag="ul" name="task" class="list">
+          <TaskRow
+            v-for="task in tasks.visible"
+            :key="task.id"
+            :task="task"
+            :can-edit="projects.canEdit"
+            @toggle="toggle"
+            @remove="remove"
+            @rename="rename"
+            @open="open"
+          />
+        </TransitionGroup>
+      </template>
+
+      <p v-else class="state">Se încarcă proiectul…</p>
+    </div>
+  </AppShell>
 </template>
+
+<style scoped>
+.page {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: calc(var(--step) * 7) calc(var(--step) * 4) calc(var(--step) * 12);
+}
+
+.drawer-toggle {
+  display: none;
+  margin-bottom: calc(var(--step) * 2);
+}
+
+.head {
+  margin-bottom: calc(var(--step) * 3);
+}
+
+.head__row {
+  display: flex;
+  align-items: center;
+  gap: var(--step);
+}
+
+.dot {
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.head__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.head__people {
+  display: flex;
+  align-items: center;
+}
+
+.head__avatar {
+  margin-left: -6px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.head__more {
+  margin-left: 4px;
+  color: var(--text-faint);
+  font-size: 11px;
+}
+
+.head__stats {
+  display: flex;
+  gap: var(--step);
+  margin-top: 4px;
+  color: var(--text-faint);
+  font-size: 13px;
+}
+
+.head__stats span + span::before {
+  content: '·';
+  margin-right: var(--step);
+}
+
+.head__overdue {
+  color: var(--danger);
+}
+
+.head__progress {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  height: 3px;
+  margin-top: var(--step);
+  border-radius: 999px;
+  background: var(--surface-soft);
+  overflow: hidden;
+}
+
+.bar__fill {
+  display: block;
+  height: 100%;
+  transition: width 0.3s var(--ease);
+}
+
+.composer {
+  margin-bottom: calc(var(--step) * 3);
+}
+
+.readonly {
+  margin-bottom: calc(var(--step) * 2);
+  padding: var(--step) calc(var(--step) * 1.5);
+  background: var(--surface-soft);
+  border-radius: var(--radius-sm);
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.toolbar {
+  margin-bottom: calc(var(--step) * 2);
+}
+
+.list {
+  position: relative;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.state {
+  padding: calc(var(--step) * 2);
+  color: var(--text-faint);
+  font-size: 14px;
+}
+
+.state--empty {
+  padding: calc(var(--step) * 5) calc(var(--step) * 2);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  text-align: center;
+  font-size: 13px;
+}
+
+.state--error {
+  color: var(--danger);
+}
+
+.task-enter-active,
+.task-leave-active {
+  transition: opacity 0.22s var(--ease), transform 0.22s var(--ease);
+}
+
+.task-enter-from,
+.task-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.task-leave-active {
+  position: absolute;
+  width: 100%;
+}
+
+.task-move {
+  transition: transform 0.22s var(--ease);
+}
+
+@media (max-width: 900px) {
+  .page {
+    padding: calc(var(--step) * 3) calc(var(--step) * 2.5) calc(var(--step) * 10);
+  }
+
+  .drawer-toggle {
+    display: inline-flex;
+  }
+}
+</style>
