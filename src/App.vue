@@ -1,6 +1,9 @@
 <script>
+import TaskItem from './components/TaskItem.vue'
+
 export default {
   name: 'App',
+  components: { TaskItem },
   data() {
     return {
       tasks: [
@@ -22,11 +25,7 @@ export default {
       </header>
 
       <ul class="list">
-        <li v-for="task in tasks" :key="task.id" class="task">
-          <span class="task__title">{{ task.title }}</span>
-          <span class="task__meta">{{ task.priority }}</span>
-          <span class="task__meta">{{ task.completed ? 'Finalizată' : 'Activă' }}</span>
-        </li>
+        <TaskItem v-for="task in tasks" :key="task.id" :task="task" />
       </ul>
     </main>
   </div>
@@ -67,22 +66,4 @@ export default {
   gap: var(--step);
 }
 
-.task {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--step) * 2);
-  padding: calc(var(--step) * 2);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-
-.task__title {
-  flex: 1;
-}
-
-.task__meta {
-  color: var(--text-soft);
-  font-size: 13px;
-}
 </style>
