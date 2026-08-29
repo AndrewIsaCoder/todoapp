@@ -36,6 +36,13 @@ export default {
     },
     remainingCount() {
       return this.tasks.filter((task) => !task.completed).length
+    },
+    todayLabel() {
+      return new Date().toLocaleDateString('ro-RO', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long'
+      })
     }
   },
   watch: {
@@ -90,6 +97,7 @@ export default {
   <div class="app">
     <main class="shell">
       <header class="masthead">
+        <p class="masthead__date">{{ todayLabel }}</p>
         <h1 class="masthead__title">Sarcini</h1>
         <p class="masthead__subtitle">
           {{ remainingCount }} {{ remainingCount === 1 ? 'sarcină rămasă' : 'sarcini rămase' }}
@@ -139,6 +147,15 @@ export default {
 
 .masthead {
   margin-bottom: calc(var(--step) * 5);
+}
+
+.masthead__date {
+  margin-bottom: 6px;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .masthead__title {

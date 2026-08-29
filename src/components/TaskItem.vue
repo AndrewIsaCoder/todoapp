@@ -92,7 +92,7 @@ export default {
 }
 
 .task--high {
-  border-left: 2px solid var(--high);
+  box-shadow: inset 2px 0 0 var(--high), var(--shadow);
 }
 
 .task--done {
@@ -109,6 +109,7 @@ export default {
 
 .task__check {
   flex-shrink: 0;
+  cursor: pointer;
   width: 20px;
   height: 20px;
   margin-top: 2px;
@@ -128,6 +129,10 @@ export default {
 .task__check:hover {
   border-color: var(--text-soft);
   color: var(--text-faint);
+}
+
+.task__check:active {
+  transform: scale(0.92);
 }
 
 .task__check--done {
