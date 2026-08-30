@@ -144,33 +144,46 @@ Aplicația merge în două feluri, cu același cod.
 
 ### Varianta 1 — totul pe Vercel
 
-Vercel rulează funcții fără stare: nu au disc propriu și nu pot ține conexiuni
-WebSocket deschise. Codul se adaptează singur:
+Vercel rulează funcții fără stare: nu au disc propriu și nu pot ține conexiuni WebSocket
+deschise. Codul se adaptează singur la asta:
 
-- **baza de date** este [Turso](https://turso.tech) (tot SQLite, accesat prin HTTP), în
-  locul fișierului local;
-- **sincronizarea** cade automat pe interogare periodică: clientul încearcă WebSocket,
-  vede că nu răspunde și trece pe cereri la 5 secunde. Indicatorul din antet arată
+- **baza de date** este Turso (tot SQLite, accesat prin HTTP) în locul fișierului local;
+- **sincronizarea** trece automat pe interogare periodică: clientul încearcă WebSocket,
+  vede că nu răspunde și cere modificările la 5 secunde. Indicatorul din antet arată
   „Sincronizat" în loc de „Live", iar prezența („cine e activ acum") nu este disponibilă.
 
-Pași:
+Nu ai nevoie de niciun cont în plus: Turso Cloud este integrare în Vercel Marketplace,
+deci baza se creează din dashboard-ul Vercel, iar variabilele de conectare sunt injectate
+automat în proiect.
 
-1. **Creează baza** pe [turso.tech](https://turso.tech) și notează URL-ul
-   (`libsql://…`) și token-ul.
-2. **Importă repo-ul** în Vercel. Configurația din `vercel.json` este deja completă —
+1. **Importă repo-ul** în Vercel. Configurația din `vercel.json` este deja completă —
    build, folderul de ieșire, funcția din `api/` și rutele.
-3. **Adaugă variabilele** în *Settings → Environment Variables*:
+
+2. **Adaugă baza de date:** în proiect, tab-ul **Storage → Create Database →
+   Turso Cloud → Continue**, alegi planul gratuit și regiunea. Vercel creează baza și
+   pune singur în proiect variabilele `TURSO_DATABASE_URL` și `TURSO_AUTH_TOKEN` —
+   nu trebuie să copiezi niciun token.
+
+3. **Adaugă un singur lucru manual**, în *Settings → Environment Variables*:
 
    | Variabilă | Valoare |
    | --- | --- |
-   | `TURSO_DATABASE_URL` | `libsql://numele-bazei-...turso.io` |
-   | `TURSO_AUTH_TOKEN` | token-ul generat de Turso |
    | `JWT_SECRET` | un șir lung și aleator |
 
-4. **Deploy.** Schema se creează singură la prima cerere.
+   Îl poți genera cu:
 
-Fără `TURSO_DATABASE_URL`, funcția ar încerca fișierul local și ar pierde datele la
-fiecare invocare — deci variabila este obligatorie pe Vercel.
+   ```bash
+   node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+   ```
+
+4. **Redeploy** (variabilele noi se aplică la următorul build). Schema bazei se creează
+   singură la prima cerere.
+
+Ca să lucrezi local cu aceeași bază: `vercel link`, apoi
+`vercel env pull .env.development.local`.
+
+Fără `TURSO_DATABASE_URL`, funcția ar căuta fișierul SQLite local și ar pierde datele la
+fiecare invocare — de aceea pasul 2 este obligatoriu pe Vercel.
 
 ### Varianta 2 — un singur server (Render, Railway, Fly.io, VPS)
 
@@ -217,8 +230,8 @@ sesiunile devin invalide.
 | `PORT`           | `3001`                        | portul API-ului                                  |
 | `JWT_SECRET`     | generat la pornire            | secretul pentru semnarea token-urilor            |
 | `DATABASE_FILE`  | `data/taskflow.db`            | fișierul SQLite (când nu se folosește Turso)      |
-| `TURSO_DATABASE_URL` | gol                       | baza Turso; dacă lipsește, se folosește fișierul  |
-| `TURSO_AUTH_TOKEN` | gol                         | token-ul Turso                                    |
+| `TURSO_DATABASE_URL` | gol                       | baza Turso; pe Vercel o injectează integrarea     |
+| `TURSO_AUTH_TOKEN` | gol                         | token-ul Turso; injectat tot de integrare         |
 | `CLIENT_ORIGINS` | `http://localhost:5173,…5174` | originile acceptate de CORS                      |
 | `VITE_API_URL`   | gol (aceeași origine)         | adresa API-ului, folosită la build-ul clientului |
 | `CLIENT_DIR`     | `client/dist`                 | folderul cu interfața construită                 |
