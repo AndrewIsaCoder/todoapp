@@ -179,6 +179,20 @@ automat în proiect.
 4. **Redeploy** (variabilele noi se aplică la următorul build). Schema bazei se creează
    singură la prima cerere.
 
+#### Unde este baza și cum o deschizi
+
+Contul de Turso este creat automat la instalare și este legat de contul tău de Vercel —
+nu îți faci cont pe turso.tech și nu ai parolă acolo. Intri prin single sign-on:
+
+- din dashboard: proiect → **Storage** → resursa respectivă → **Open in Turso**;
+- din terminal: `vercel integration open tursocloud` (sau cu numele bazei, ca să deschizi
+  direct resursa).
+
+Dacă îți faci separat cont pe turso.tech, baza creată prin Vercel **nu va apărea acolo** —
+sunt două conturi diferite.
+
+`vercel integration list` arată resursele instalate și proiectele la care sunt conectate.
+
 Ca să lucrezi local cu aceeași bază: `vercel link`, apoi
 `vercel env pull .env.development.local`.
 
