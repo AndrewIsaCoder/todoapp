@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import fs from 'node:fs'
 import path from 'node:path'
 import { config } from '../config.js'
-import { SCHEMA } from './schema.js'
+import { COLUMNS, SCHEMA, SCHEMA_EXTRA } from './schema.js'
 
 /**
  * Stratul de acces la date.
@@ -34,6 +34,7 @@ async function createLocalDriver() {
   db.exec('PRAGMA journal_mode = WAL')
   db.exec('PRAGMA foreign_keys = ON')
   db.exec(SCHEMA)
+  db.exec(SCHEMA_EXTRA)
 
   const execute = (sql, params = []) => {
     const statement = db.prepare(sql)
@@ -73,6 +74,7 @@ async function createRemoteDriver() {
 
   // Schema se aplică o singură dată; `IF NOT EXISTS` o face idempotentă.
   await client.executeMultiple(SCHEMA)
+  await client.executeMultiple(SCHEMA_EXTRA)
 
   const toResult = (result) => ({
     rows: result.rows.map((row) => ({ ...row })),
@@ -93,10 +95,33 @@ async function createRemoteDriver() {
   }
 }
 
+/**
+ * Adaugă coloanele apărute după crearea bazei.
+ *
+ * SQLite nu are `ADD COLUMN IF NOT EXISTS`, deci întrebăm întâi ce coloane
+ * există deja. Rulează la fiecare pornire, dar este ieftin și idempotent.
+ */
+async function migrate(handle) {
+  const known = new Map()
+
+  for (const { table, column, definition } of COLUMNS) {
+    if (!known.has(table)) {
+      const { rows } = await handle.execute(`PRAGMA table_info(${table})`)
+      known.set(table, new Set(rows.map((row) => row.name)))
+    }
+
+    if (known.get(table).has(column)) continue
+
+    await handle.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
+    known.get(table).add(column)
+  }
+}
+
 /** Deschide conexiunea o singură dată și aplică schema. */
 export async function initDb() {
   if (!driver) {
     driver = config.turso.url ? await createRemoteDriver() : await createLocalDriver()
+    await migrate(driver)
   }
   return driver
 }

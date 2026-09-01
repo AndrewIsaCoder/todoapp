@@ -100,3 +100,59 @@ CREATE TABLE IF NOT EXISTS activity (
 );
 CREATE INDEX IF NOT EXISTS idx_activity_project ON activity(project_id, created_at DESC);
 `
+
+/**
+ * Tabele adăugate după prima versiune.
+ *
+ * Sunt ținute separat doar pentru lizibilitate: `initDb` le aplică imediat după
+ * `SCHEMA`, tot cu `IF NOT EXISTS`.
+ */
+export const SCHEMA_EXTRA = `
+-- Pașii dintr-o sarcină (bifele din panoul de detalii).
+CREATE TABLE IF NOT EXISTS subtasks (
+  id         TEXT PRIMARY KEY,
+  task_id    TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  title      TEXT NOT NULL,
+  done       INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0, 1)),
+  position   REAL NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_subtasks_task ON subtasks(task_id, position);
+
+-- Sesiunile de lucru cronometrate: pomodoro, cronometru pe sarcină, timp adăugat manual.
+CREATE TABLE IF NOT EXISTS time_entries (
+  id         TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  task_id    TEXT REFERENCES tasks(id) ON DELETE SET NULL,
+  project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+  mode       TEXT NOT NULL DEFAULT 'focus' CHECK (mode IN ('focus', 'break', 'manual')),
+  seconds    INTEGER NOT NULL DEFAULT 0,
+  note       TEXT NOT NULL DEFAULT '',
+  started_at TEXT NOT NULL,
+  ended_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_time_user ON time_entries(user_id, ended_at DESC);
+CREATE INDEX IF NOT EXISTS idx_time_task ON time_entries(task_id);
+`
+
+/**
+ * Coloane apărute după ce baza a fost deja creată undeva.
+ *
+ * SQLite nu are `ADD COLUMN IF NOT EXISTS`, așa că `initDb` citește întâi
+ * `PRAGMA table_info` și adaugă doar ce lipsește. Valorile implicite trebuie să
+ * fie constante — altfel SQLite refuză instrucțiunea.
+ */
+export const COLUMNS = [
+  // Profil
+  { table: 'users', column: 'bio', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'users', column: 'role_title', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'users', column: 'timezone', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'users', column: 'preferences', definition: "TEXT NOT NULL DEFAULT '{}'" },
+  { table: 'users', column: 'onboarded_at', definition: 'TEXT' },
+
+  // Timp și pași pe sarcină
+  { table: 'tasks', column: 'estimate_minutes', definition: 'INTEGER' },
+  { table: 'tasks', column: 'tracked_seconds', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'tasks', column: 'timer_started_at', definition: 'TEXT' },
+  { table: 'tasks', column: 'timer_user_id', definition: 'TEXT' }
+]

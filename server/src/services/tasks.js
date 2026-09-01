@@ -30,7 +30,14 @@ function mapTask(row, labelsByTask) {
       ? { id: row.assignee_id, name: row.assignee_name, avatarHue: row.assignee_hue }
       : null,
     labels: labelsByTask?.get(row.id) ?? [],
-    commentCount: row.comment_count ?? 0
+    commentCount: row.comment_count ?? 0,
+    estimateMinutes: row.estimate_minutes ?? null,
+    trackedSeconds: row.tracked_seconds ?? 0,
+    /** Momentul pornirii cronometrului, sau `null` dacă nu rulează. */
+    timerStartedAt: row.timer_started_at ?? null,
+    timerUserId: row.timer_user_id ?? null,
+    subtaskCount: row.subtask_count ?? 0,
+    subtaskDone: row.subtask_done ?? 0
   }
 }
 
@@ -38,7 +45,9 @@ const TASK_SELECT = `
   SELECT t.*,
          u.name AS assignee_name,
          u.avatar_hue AS assignee_hue,
-         (SELECT COUNT(*) FROM comments c WHERE c.task_id = t.id) AS comment_count
+         (SELECT COUNT(*) FROM comments c WHERE c.task_id = t.id) AS comment_count,
+         (SELECT COUNT(*) FROM subtasks s WHERE s.task_id = t.id) AS subtask_count,
+         (SELECT COUNT(*) FROM subtasks s WHERE s.task_id = t.id AND s.done = 1) AS subtask_done
   FROM tasks t
   LEFT JOIN users u ON u.id = t.assignee_id
 `
@@ -84,7 +93,9 @@ export async function getTask(taskId) {
     [taskId]
   )
 
-  return mapTask(row, new Map([[taskId, labels]]))
+  const task = mapTask(row, new Map([[taskId, labels]]))
+  task.subtasks = await listSubtasks(taskId)
+  return task
 }
 
 /* ---------------------------------------------------------------
@@ -166,8 +177,8 @@ export function createTask(projectId, userId, data) {
 
     await run(
       `INSERT INTO tasks (id, project_id, title, notes, priority, due_date, assignee_id,
-                          position, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                          position, created_by, estimate_minutes, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         projectId,
@@ -178,6 +189,7 @@ export function createTask(projectId, userId, data) {
         data.assigneeId ?? null,
         position,
         userId,
+        data.estimateMinutes ?? null,
         timestamp,
         timestamp
       ]
@@ -211,7 +223,8 @@ const FIELD_COLUMNS = {
   notes: 'notes',
   priority: 'priority',
   dueDate: 'due_date',
-  assigneeId: 'assignee_id'
+  assigneeId: 'assignee_id',
+  estimateMinutes: 'estimate_minutes'
 }
 
 export function updateTask(taskId, userId, changes) {
@@ -376,4 +389,154 @@ export async function createComment(taskId, userId, body) {
   })
 
   return listComments(taskId)
+}
+
+/* ---------------------------------------------------------------
+   Pașii unei sarcini
+--------------------------------------------------------------- */
+const mapSubtask = (row) => ({
+  id: row.id,
+  taskId: row.task_id,
+  title: row.title,
+  done: Boolean(row.done),
+  position: row.position,
+  createdAt: row.created_at
+})
+
+export async function listSubtasks(taskId) {
+  const rows = await all('SELECT * FROM subtasks WHERE task_id = ? ORDER BY position ASC', [taskId])
+  return rows.map(mapSubtask)
+}
+
+export async function createSubtask(taskId, { title }) {
+  const last = await get('SELECT MAX(position) AS max FROM subtasks WHERE task_id = ?', [taskId])
+
+  await run(
+    'INSERT INTO subtasks (id, task_id, title, position, created_at) VALUES (?, ?, ?, ?, ?)',
+    [newId(), taskId, title, (last?.max ?? 0) + STEP, nowIso()]
+  )
+
+  return listSubtasks(taskId)
+}
+
+/** Întoarce sarcina părinte a unui pas — rutele au nevoie de ea pentru drepturi. */
+export async function getSubtaskParent(subtaskId) {
+  const row = await get('SELECT task_id FROM subtasks WHERE id = ?', [subtaskId])
+  if (!row) throw HttpError.notFound('Pasul nu există')
+  return getTask(row.task_id)
+}
+
+export async function updateSubtask(subtaskId, changes) {
+  const fields = []
+  const values = []
+
+  if (changes.title !== undefined) {
+    fields.push('title = ?')
+    values.push(changes.title)
+  }
+  if (changes.done !== undefined) {
+    fields.push('done = ?')
+    values.push(changes.done ? 1 : 0)
+  }
+
+  values.push(subtaskId)
+  await run(`UPDATE subtasks SET ${fields.join(', ')} WHERE id = ?`, values)
+
+  const row = await get('SELECT task_id FROM subtasks WHERE id = ?', [subtaskId])
+  return listSubtasks(row.task_id)
+}
+
+export async function deleteSubtask(subtaskId) {
+  const row = await get('SELECT task_id FROM subtasks WHERE id = ?', [subtaskId])
+  if (!row) throw HttpError.notFound('Pasul nu există')
+
+  await run('DELETE FROM subtasks WHERE id = ?', [subtaskId])
+  return listSubtasks(row.task_id)
+}
+
+/* ---------------------------------------------------------------
+   Timp lucrat
+
+   `tasks.tracked_seconds` este totalul, iar `time_entries` păstrează fiecare
+   sesiune în parte — de acolo vin statisticile din pagina de focus.
+--------------------------------------------------------------- */
+
+/** Adaugă o sesiune la totalul sarcinii și o scrie în jurnal. */
+async function addTime(task, userId, { seconds, mode, note = '', startedAt }) {
+  const endedAt = nowIso()
+
+  await run('INSERT INTO time_entries (id, user_id, task_id, project_id, mode, seconds, note, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+    newId(),
+    userId,
+    task?.id ?? null,
+    task?.projectId ?? null,
+    mode,
+    seconds,
+    note,
+    startedAt ?? new Date(Date.now() - seconds * 1000).toISOString(),
+    endedAt
+  ])
+
+  if (task) {
+    await run('UPDATE tasks SET tracked_seconds = tracked_seconds + ?, updated_at = ? WHERE id = ?', [
+      seconds,
+      endedAt,
+      task.id
+    ])
+  }
+}
+
+/** Pornește cronometrul pe o sarcină. Un cronometru deja pornit rămâne neschimbat. */
+export async function startTimer(taskId, userId) {
+  const task = await getTask(taskId)
+
+  if (task.timerStartedAt) {
+    if (task.timerUserId !== userId) {
+      throw HttpError.conflict('Cronometrul rulează deja pentru altcineva din echipă')
+    }
+    return task
+  }
+
+  await run('UPDATE tasks SET timer_started_at = ?, timer_user_id = ?, updated_at = ? WHERE id = ?', [
+    nowIso(),
+    userId,
+    nowIso(),
+    taskId
+  ])
+
+  return getTask(taskId)
+}
+
+/** Oprește cronometrul și adaugă timpul scurs la totalul sarcinii. */
+export async function stopTimer(taskId, userId) {
+  const task = await getTask(taskId)
+  if (!task.timerStartedAt) return task
+
+  const startedAt = task.timerStartedAt
+  const seconds = Math.max(0, Math.round((Date.now() - new Date(startedAt).getTime()) / 1000))
+
+  await run('UPDATE tasks SET timer_started_at = NULL, timer_user_id = NULL WHERE id = ?', [taskId])
+
+  // Sub un minut nu are rost să apară în jurnal — a fost o pornire din greșeală.
+  if (seconds >= 60) {
+    await addTime(task, task.timerUserId ?? userId, { seconds, mode: 'focus', startedAt })
+  }
+
+  return getTask(taskId)
+}
+
+/** Timp adăugat manual, în minute. */
+export async function logTime(taskId, userId, { minutes, note }) {
+  const task = await getTask(taskId)
+  await addTime(task, userId, { seconds: minutes * 60, mode: 'manual', note })
+
+  return getTask(taskId)
+}
+
+/** Sesiune de focus încheiată în pagina de pomodoro (poate fi fără sarcină). */
+export async function logFocusSession(userId, { taskId, mode, seconds, note, startedAt }) {
+  const task = taskId ? await getTask(taskId) : null
+  await addTime(task, userId, { seconds, mode, note, startedAt })
+
+  return task ? getTask(taskId) : null
 }

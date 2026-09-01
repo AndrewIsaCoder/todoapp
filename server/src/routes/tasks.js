@@ -7,14 +7,22 @@ import { publish } from '../realtime/hub.js'
 import {
   createComment,
   createLabel,
+  createSubtask,
   createTask,
   deleteLabel,
+  deleteSubtask,
   deleteTask,
+  getSubtaskParent,
   getTask,
   listComments,
   listLabels,
+  listSubtasks,
   listTasks,
+  logTime,
   moveTask,
+  startTimer,
+  stopTimer,
+  updateSubtask,
   updateTask
 } from '../services/tasks.js'
 
@@ -140,6 +148,105 @@ tasksRouter.delete(
       origin(req)
     )
     res.status(204).end()
+  })
+)
+
+/* ---------------------------------------------------------------
+   Pașii unei sarcini
+--------------------------------------------------------------- */
+
+/** Pentru rutele care pornesc de la un pas: proiectul vine din sarcina lui. */
+const withSubtask = (minimumRole) =>
+  asyncHandler(async (req, res, next) => {
+    req.task = await getSubtaskParent(req.params.subtaskId)
+    req.project = await requireMembership(req.task.projectId, req.user.id, minimumRole)
+    next()
+  })
+
+/** Trimite tuturor membrilor sarcina reîncărcată, cu numărătoarea pașilor la zi. */
+const publishTask = async (req, taskId) => {
+  const task = await getTask(taskId)
+  publish(task.projectId, 'task.updated', { task }, origin(req))
+  return task
+}
+
+tasksRouter.get(
+  '/tasks/:taskId/subtasks',
+  withTask('viewer'),
+  asyncHandler(async (req, res) => {
+    res.json({ subtasks: await listSubtasks(req.params.taskId) })
+  })
+)
+
+tasksRouter.post(
+  '/tasks/:taskId/subtasks',
+  withTask('editor'),
+  asyncHandler(async (req, res) => {
+    const data = parse(schemas.subtask, req.body)
+    const subtasks = await createSubtask(req.params.taskId, data)
+
+    await publishTask(req, req.params.taskId)
+    res.status(201).json({ subtasks })
+  })
+)
+
+tasksRouter.patch(
+  '/subtasks/:subtaskId',
+  withSubtask('editor'),
+  asyncHandler(async (req, res) => {
+    const changes = parse(schemas.subtaskUpdate, req.body)
+    const subtasks = await updateSubtask(req.params.subtaskId, changes)
+
+    await publishTask(req, req.task.id)
+    res.json({ subtasks })
+  })
+)
+
+tasksRouter.delete(
+  '/subtasks/:subtaskId',
+  withSubtask('editor'),
+  asyncHandler(async (req, res) => {
+    const subtasks = await deleteSubtask(req.params.subtaskId)
+
+    await publishTask(req, req.task.id)
+    res.json({ subtasks })
+  })
+)
+
+/* ---------------------------------------------------------------
+   Cronometru și timp lucrat
+--------------------------------------------------------------- */
+tasksRouter.post(
+  '/tasks/:taskId/timer/start',
+  withTask('editor'),
+  asyncHandler(async (req, res) => {
+    const task = await startTimer(req.params.taskId, req.user.id)
+
+    publish(task.projectId, 'task.updated', { task }, origin(req))
+    res.json({ task })
+  })
+)
+
+tasksRouter.post(
+  '/tasks/:taskId/timer/stop',
+  withTask('editor'),
+  asyncHandler(async (req, res) => {
+    const task = await stopTimer(req.params.taskId, req.user.id)
+
+    publish(task.projectId, 'task.updated', { task }, origin(req))
+    res.json({ task })
+  })
+)
+
+tasksRouter.post(
+  '/tasks/:taskId/time',
+  withTask('editor'),
+  asyncHandler(async (req, res) => {
+    const data = parse(schemas.timeLog, req.body)
+    const task = await logTime(req.params.taskId, req.user.id, data)
+
+    publish(task.projectId, 'task.updated', { task }, origin(req))
+    res.json({ task })
   })
 )
 

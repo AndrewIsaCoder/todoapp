@@ -3,7 +3,9 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useProjectsStore } from '@/stores/projects'
+import { useSettingsStore } from '@/stores/settings'
 import { useTasksStore } from '@/stores/tasks'
+import { useTimerStore } from '@/stores/timer'
 import { useUiStore } from '@/stores/ui'
 
 interface Command {
@@ -17,7 +19,9 @@ interface Command {
 const router = useRouter()
 const auth = useAuthStore()
 const projects = useProjectsStore()
+const settings = useSettingsStore()
 const tasks = useTasksStore()
+const timer = useTimerStore()
 const ui = useUiStore()
 
 const query = ref('')
@@ -71,10 +75,71 @@ const commands = computed<Command[]>(() => {
       run: () => tasks.resetFilters()
     },
     {
+      id: 'go-dashboard',
+      label: 'Deschide panoul',
+      group: 'Navigare',
+      run: () => router.push('/panou')
+    },
+    {
+      id: 'go-today',
+      label: 'Deschide agenda de azi',
+      group: 'Navigare',
+      run: () => router.push('/azi')
+    },
+    {
+      id: 'go-calendar',
+      label: 'Deschide calendarul',
+      group: 'Navigare',
+      run: () => router.push('/calendar')
+    },
+    {
+      id: 'go-focus',
+      label: 'Deschide ceasul de concentrare',
+      group: 'Navigare',
+      run: () => router.push('/focus')
+    },
+    {
+      id: 'go-stats',
+      label: 'Deschide statisticile',
+      group: 'Navigare',
+      run: () => router.push('/statistici')
+    },
+    {
       id: 'go-projects',
       label: 'Mergi la lista de proiecte',
       group: 'Navigare',
       run: () => router.push('/proiecte')
+    },
+    {
+      id: 'timer-toggle',
+      label: timer.running ? 'Pune cronometrul pe pauză' : 'Pornește cronometrul',
+      hint: 'sesiune de concentrare',
+      group: 'Cronometru',
+      run: () => timer.toggle()
+    },
+    {
+      id: 'timer-reset',
+      label: 'Reia sesiunea de la început',
+      group: 'Cronometru',
+      run: () => timer.reset()
+    },
+    {
+      id: 'go-profile',
+      label: 'Profilul meu',
+      group: 'Cont',
+      run: () => router.push('/profil')
+    },
+    {
+      id: 'go-settings',
+      label: 'Setări',
+      group: 'Cont',
+      run: () => router.push('/setari')
+    },
+    {
+      id: 'toggle-theme',
+      label: settings.isDark ? 'Treci pe tema deschisă' : 'Treci pe tema închisă',
+      group: 'Cont',
+      run: () => settings.toggleTheme()
     },
     {
       id: 'logout',

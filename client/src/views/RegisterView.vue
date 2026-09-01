@@ -30,7 +30,8 @@ async function submit() {
       email: email.value.trim(),
       password: password.value
     })
-    router.push('/proiecte')
+    // Conturile noi intră direct în ghidul de bun venit.
+    router.push('/bun-venit')
   } catch (error) {
     if (error instanceof ApiError) {
       formError.value = error.message

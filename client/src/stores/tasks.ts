@@ -171,7 +171,13 @@ export const useTasksStore = defineStore('tasks', () => {
       updatedAt: new Date().toISOString(),
       assignee: null,
       labels: labels.value.filter((label) => payload.labelIds?.includes(label.id)),
-      commentCount: 0
+      commentCount: 0,
+      estimateMinutes: null,
+      trackedSeconds: 0,
+      timerStartedAt: null,
+      timerUserId: null,
+      subtaskCount: 0,
+      subtaskDone: 0
     }
 
     tasks.value.push(optimistic)

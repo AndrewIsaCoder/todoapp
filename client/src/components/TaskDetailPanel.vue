@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import AppAvatar from '@/components/AppAvatar.vue'
-import { ApiError } from '@/lib/api'
-import { formatRelativeTime, isOverdue, PRIORITY_LABELS } from '@/lib/format'
+import { api, ApiError } from '@/lib/api'
+import { formatClock, formatDuration, formatRelativeTime, isOverdue, PRIORITY_LABELS } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth'
 import { useProjectsStore } from '@/stores/projects'
 import { useTasksStore } from '@/stores/tasks'
+import { useTimerStore } from '@/stores/timer'
 import { useUiStore } from '@/stores/ui'
-import type { Priority, ProjectColor, Task } from '@/types'
+import type { Priority, ProjectColor, Subtask, Task } from '@/types'
 
 const props = defineProps<{ taskId: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -15,6 +16,7 @@ const emit = defineEmits<{ close: [] }>()
 const tasks = useTasksStore()
 const projects = useProjectsStore()
 const auth = useAuthStore()
+const timer = useTimerStore()
 const ui = useUiStore()
 
 const task = computed<Task | undefined>(() => tasks.tasks.find((item) => item.id === props.taskId))
@@ -28,21 +30,119 @@ const showLabelInput = ref(false)
 const labelInput = ref<HTMLInputElement | null>(null)
 const savingNotes = ref(false)
 
+const subtasks = ref<Subtask[]>([])
+const subtaskDraft = ref('')
+
 watch(
   () => props.taskId,
   async (id) => {
     notes.value = task.value?.notes ?? ''
     commentDraft.value = ''
+    subtasks.value = []
     if (id) {
       try {
-        await tasks.loadComments(id)
+        await Promise.all([tasks.loadComments(id), loadSubtasks(id)])
       } catch {
-        /* comentariile se pot încărca mai târziu */
+        /* comentariile și pașii se pot încărca mai târziu */
       }
     }
   },
   { immediate: true }
 )
+
+/* ---------------------------------------------------------------
+   Pașii sarcinii
+--------------------------------------------------------------- */
+async function loadSubtasks(id: string) {
+  const data = await api.get<{ subtasks: Subtask[] }>(`/api/tasks/${id}/subtasks`)
+  subtasks.value = data.subtasks
+}
+
+const subtaskProgress = computed(() => {
+  const done = subtasks.value.filter((item) => item.done).length
+  return { done, total: subtasks.value.length }
+})
+
+/** Ține la zi și contoarele din rândul sarcinii, fără să reîncarce lista. */
+function syncCounts() {
+  if (!task.value) return
+  tasks.upsert({
+    ...task.value,
+    subtaskCount: subtasks.value.length,
+    subtaskDone: subtasks.value.filter((item) => item.done).length
+  })
+}
+
+async function addSubtask() {
+  const title = subtaskDraft.value.trim()
+  if (!title) return
+
+  subtaskDraft.value = ''
+  try {
+    const data = await api.post<{ subtasks: Subtask[] }>(`/api/tasks/${props.taskId}/subtasks`, {
+      title
+    })
+    subtasks.value = data.subtasks
+    syncCounts()
+  } catch (error) {
+    subtaskDraft.value = title
+    ui.error(error instanceof ApiError ? error.message : 'Pasul nu a putut fi adăugat')
+  }
+}
+
+async function toggleSubtask(subtask: Subtask) {
+  const previous = subtask.done
+  subtask.done = !previous
+
+  try {
+    const data = await api.patch<{ subtasks: Subtask[] }>(`/api/subtasks/${subtask.id}`, {
+      done: subtask.done
+    })
+    subtasks.value = data.subtasks
+    syncCounts()
+  } catch {
+    subtask.done = previous
+    ui.error('Pasul nu a putut fi actualizat')
+  }
+}
+
+async function removeSubtask(subtask: Subtask) {
+  try {
+    const data = await api.delete<{ subtasks: Subtask[] }>(`/api/subtasks/${subtask.id}`)
+    subtasks.value = data.subtasks
+    syncCounts()
+  } catch {
+    ui.error('Pasul nu a putut fi șters')
+  }
+}
+
+/* ---------------------------------------------------------------
+   Cronometrul sarcinii
+
+   Este independent de pomodoro: măsoară exact cât stai pe sarcina asta.
+--------------------------------------------------------------- */
+const running = computed(() => Boolean(task.value?.timerStartedAt))
+
+/** Secundele scurse de la pornire, actualizate din ceasul global. */
+const elapsed = computed(() => {
+  if (!task.value?.timerStartedAt) return 0
+  return Math.max(0, Math.round((timer.now - new Date(task.value.timerStartedAt).getTime()) / 1000))
+})
+
+const trackedTotal = computed(() => (task.value?.trackedSeconds ?? 0) + elapsed.value)
+
+async function toggleStopwatch() {
+  const action = running.value ? 'stop' : 'start'
+  const measured = elapsed.value
+
+  try {
+    const data = await api.post<{ task: Task }>(`/api/tasks/${props.taskId}/timer/${action}`)
+    tasks.upsert(data.task)
+    if (action === 'stop' && measured >= 60) ui.success('Timpul a fost adăugat la sarcină')
+  } catch (error) {
+    ui.error(error instanceof ApiError ? error.message : 'Cronometrul nu a putut fi pornit')
+  }
+}
 
 watch(
   () => task.value?.notes,
@@ -237,7 +337,140 @@ async function removeTask() {
               </select>
             </dd>
           </div>
+
+          <div class="props__row">
+            <dt>Estimare</dt>
+            <dd>
+              <input
+                type="number"
+                class="control"
+                min="0"
+                max="10000"
+                step="15"
+                placeholder="minute"
+                :value="task.estimateMinutes ?? ''"
+                :disabled="!canEdit"
+                @change="
+                  apply({
+                    estimateMinutes: ($event.target as HTMLInputElement).value
+                      ? Number(($event.target as HTMLInputElement).value)
+                      : null
+                  })
+                "
+              />
+            </dd>
+          </div>
         </dl>
+
+        <section class="section">
+          <h2 class="section__title">
+            Timp lucrat
+            <span class="section__count numeric">{{ formatDuration(trackedTotal) }}</span>
+          </h2>
+
+          <div class="time">
+            <div class="time__clock">
+              <p class="time__value numeric">{{ formatClock(running ? elapsed : 0) }}</p>
+              <p class="time__hint">
+                <template v-if="running">cronometru pornit</template>
+                <template v-else-if="task.estimateMinutes">
+                  din {{ task.estimateMinutes }} minute estimate
+                </template>
+                <template v-else>niciun cronometru pornit</template>
+              </p>
+            </div>
+
+            <div class="time__actions">
+              <button
+                type="button"
+                class="btn"
+                :class="running ? 'btn--outline' : 'btn--primary'"
+                :disabled="!canEdit"
+                @click="toggleStopwatch"
+              >
+                {{ running ? 'Oprește' : 'Pornește cronometrul' }}
+              </button>
+              <button
+                type="button"
+                class="btn btn--ghost"
+                title="Deschide ceasul de concentrare pe această sarcină"
+                @click="timer.focusOn(task)"
+              >
+                Sesiune de focus
+              </button>
+            </div>
+          </div>
+
+          <div v-if="task.estimateMinutes" class="estimate">
+            <span
+              class="estimate__fill"
+              :class="{ 'estimate__fill--over': trackedTotal > task.estimateMinutes * 60 }"
+              :style="{ width: `${Math.min(100, (trackedTotal / (task.estimateMinutes * 60)) * 100)}%` }"
+            />
+          </div>
+        </section>
+
+        <section class="section">
+          <h2 class="section__title">
+            Pași
+            <span v-if="subtaskProgress.total" class="section__count numeric">
+              {{ subtaskProgress.done }}/{{ subtaskProgress.total }}
+            </span>
+          </h2>
+
+          <ul v-if="subtasks.length" class="steps">
+            <li v-for="subtask in subtasks" :key="subtask.id" class="steps__item">
+              <button
+                type="button"
+                class="steps__check"
+                :class="{ 'steps__check--done': subtask.done }"
+                :disabled="!canEdit"
+                :aria-pressed="subtask.done"
+                @click="toggleSubtask(subtask)"
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path
+                    d="M4 8.4l2.6 2.6L12 5.6"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+
+              <span class="steps__title" :class="{ 'steps__title--done': subtask.done }">
+                {{ subtask.title }}
+              </span>
+
+              <button
+                v-if="canEdit"
+                type="button"
+                class="steps__remove"
+                title="Șterge pasul"
+                @click="removeSubtask(subtask)"
+              >
+                ×
+              </button>
+            </li>
+          </ul>
+
+          <p v-else class="empty">Niciun pas încă.</p>
+
+          <form v-if="canEdit" class="steps__form" @submit.prevent="addSubtask">
+            <input
+              v-model="subtaskDraft"
+              class="steps__input"
+              maxlength="140"
+              placeholder="Adaugă un pas…"
+              aria-label="Pas nou"
+            />
+            <button type="submit" class="btn btn--ghost" :disabled="!subtaskDraft.trim()">
+              Adaugă
+            </button>
+          </form>
+        </section>
 
         <section class="section">
           <h2 class="section__title">Etichete</h2>
@@ -656,5 +889,139 @@ async function removeTask() {
 .panel__timestamps {
   color: var(--text-faint);
   font-size: 11px;
+}
+
+/* Timp lucrat */
+.time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--step);
+  flex-wrap: wrap;
+}
+
+.time__value {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.time__hint {
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.time__actions {
+  display: flex;
+  gap: 4px;
+}
+
+.estimate {
+  height: 4px;
+  margin-top: var(--step);
+  border-radius: 999px;
+  background: var(--surface-soft);
+  overflow: hidden;
+}
+
+.estimate__fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s var(--ease);
+}
+
+.estimate__fill--over {
+  background: var(--warn);
+}
+
+/* Pași */
+.steps {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-bottom: 6px;
+}
+
+.steps__item {
+  display: flex;
+  align-items: center;
+  gap: var(--step);
+  padding: 4px 2px;
+  border-radius: var(--radius-sm);
+}
+
+.steps__item:hover {
+  background: var(--surface-hover);
+}
+
+.steps__check {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 4px;
+  color: transparent;
+  transition: all 0.18s var(--ease);
+}
+
+.steps__check svg {
+  width: 11px;
+  height: 11px;
+}
+
+.steps__check--done {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.steps__title {
+  flex: 1;
+  font-size: 13px;
+}
+
+.steps__title--done {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+
+.steps__remove {
+  color: var(--text-faint);
+  font-size: 16px;
+  line-height: 1;
+  opacity: 0;
+}
+
+.steps__item:hover .steps__remove {
+  opacity: 1;
+}
+
+.steps__remove:hover {
+  color: var(--danger);
+}
+
+.steps__form {
+  display: flex;
+  align-items: center;
+  gap: var(--step);
+  padding: 4px 6px;
+  background: var(--surface-soft);
+  border-radius: var(--radius-sm);
+}
+
+.steps__input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  font-size: 13px;
+}
+
+.steps__input:focus {
+  outline: none;
 }
 </style>

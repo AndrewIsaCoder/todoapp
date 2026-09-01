@@ -37,6 +37,12 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     assignee: null,
     labels: [],
     commentCount: 0,
+    estimateMinutes: null,
+    trackedSeconds: 0,
+    timerStartedAt: null,
+    timerUserId: null,
+    subtaskCount: 0,
+    subtaskDone: 0,
     ...overrides
   }
 }

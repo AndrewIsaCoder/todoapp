@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import AppShell from '@/components/AppShell.vue'
+import { greeting } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth'
 import { useProjectsStore } from '@/stores/projects'
 import { useUiStore } from '@/stores/ui'
@@ -12,14 +13,6 @@ const ui = useUiStore()
 
 onMounted(() => {
   if (!projects.loaded) projects.fetchAll()
-})
-
-const greeting = computed(() => {
-  const hour = new Date().getHours()
-  if (hour < 5) return 'Noapte bună'
-  if (hour < 12) return 'Bună dimineața'
-  if (hour < 18) return 'Bună ziua'
-  return 'Bună seara'
 })
 
 const totals = computed(() => ({
@@ -44,7 +37,7 @@ useShortcuts({
       </button>
 
       <header class="head">
-        <p class="eyebrow">{{ greeting }}, {{ auth.user?.name?.split(' ')[0] }}</p>
+        <p class="eyebrow">{{ greeting() }}, {{ auth.user?.name?.split(' ')[0] }}</p>
         <h1 class="head__title">Proiectele tale</h1>
         <p class="head__meta">
           {{ totals.projects }} {{ totals.projects === 1 ? 'proiect' : 'proiecte' }} ·

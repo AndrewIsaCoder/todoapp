@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import AppAvatar from '@/components/AppAvatar.vue'
-import { formatDueDate, isOverdue, PRIORITY_LABELS } from '@/lib/format'
+import { formatDueDate, formatDuration, isOverdue, PRIORITY_LABELS } from '@/lib/format'
 import type { Task } from '@/types'
 
 const props = defineProps<{ task: Task; canEdit: boolean; selected?: boolean }>()
@@ -125,6 +125,37 @@ function commit() {
             />
           </svg>
           {{ task.commentCount }}
+        </span>
+
+        <span
+          v-if="task.subtaskCount"
+          class="meta"
+          :title="`${task.subtaskDone} din ${task.subtaskCount} pași bifați`"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M2.5 4.5l1.6 1.6L7 3.2M2.5 11.5l1.6 1.6L7 10.2M9 5h4.5M9 12h4.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          {{ task.subtaskDone }}/{{ task.subtaskCount }}
+        </span>
+
+        <span
+          v-if="task.trackedSeconds || task.timerStartedAt"
+          class="meta"
+          :class="{ 'meta--running': task.timerStartedAt }"
+          :title="task.timerStartedAt ? 'Cronometru pornit' : 'Timp lucrat'"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8.6" r="5.4" fill="none" stroke="currentColor" stroke-width="1.3" />
+            <path d="M8 6v2.8l1.8 1.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+          </svg>
+          {{ formatDuration(task.trackedSeconds) }}
         </span>
       </div>
     </div>
@@ -285,6 +316,11 @@ function commit() {
 
 .meta--overdue {
   color: var(--danger);
+  font-weight: 500;
+}
+
+.meta--running {
+  color: var(--accent);
   font-weight: 500;
 }
 

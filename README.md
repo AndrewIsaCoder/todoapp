@@ -2,7 +2,7 @@
 
 <p align="center">
   Aplicație colaborativă de gestionare a sarcinilor — proiecte partajate, roluri,
-  sincronizare în timp real și jurnal de activitate.
+  sincronizare în timp real, ceas de concentrare și statistici personale.
 </p>
 
 <p align="center">
@@ -10,7 +10,7 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Node" src="https://img.shields.io/badge/Node-22%2B-339933?style=flat-square&logo=node.js&logoColor=white" />
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-node%3Asqlite-003b57?style=flat-square&logo=sqlite&logoColor=white" />
-  <img alt="Teste" src="https://img.shields.io/badge/teste-45%20trec-4f6b53?style=flat-square" />
+  <img alt="Teste" src="https://img.shields.io/badge/teste-76%20trec-4f6b53?style=flat-square" />
 </p>
 
 ![Ecranul principal al aplicației TaskFlow](docs/images/proiect.png)
@@ -24,6 +24,7 @@ tag-ul [`assignment05`](../../tree/assignment05).
 ## Cuprins
 
 - [Funcționalități](#funcționalități)
+- [Paginile aplicației](#paginile-aplicației)
 - [Capturi](#capturi)
 - [Pornire](#pornire)
 - [Verificare](#verificare)
@@ -48,7 +49,30 @@ tag-ul [`assignment05`](../../tree/assignment05).
 | **Interfață optimistă** | Schimbările apar imediat și revin la starea anterioară dacă serverul le respinge. |
 | **Paletă de comenzi** | `Ctrl/Cmd + K` pentru navigare și acțiuni, `N` pentru sarcină nouă, `/` pentru căutare. |
 | **Jurnal de activitate** | Cine, ce și când — per proiect. |
-| **Temă dublă** | Deschisă și întunecată, layout responsive, suport pentru `prefers-reduced-motion`. |
+| **Ghid de bun venit** | Șase pași la prima intrare: profil, temă, accent, ritm de lucru și un prim proiect cu sarcini de pornire. |
+| **Panou personal** | Ce e scadent azi, restanțele, obiectivul zilnic, seria de zile lucrate și ultimele 14 zile în grafic. |
+| **Agendă și calendar** | Sarcinile din toate proiectele, grupate pe termene sau așezate într-o grilă lunară, cu mutarea termenelor dintr-un clic. |
+| **Ceas de lucru** | Pomodoro cu cadran analogic, pauze automate, semnal sonor și notificări; în plus, un cronometru pe fiecare sarcină și timp adăugat manual. |
+| **Pași în sarcini** | Liste de bifat în panoul de detalii, cu progres vizibil în lista de sarcini. |
+| **Statistici** | Sarcini finalizate și minute de concentrare pe 7, 30 sau 90 de zile, distribuția pe priorități și pe proiecte. |
+| **Profil și setări** | Nume, funcție, descriere, avatar; temă, accent, densitate, prima zi a săptămânii, pagina de start; parolă și dispozitive conectate. |
+| **Temă dublă** | Deschisă, întunecată sau ca sistemul — cu șase accente și două densități, salvate în cont. |
+
+---
+
+## Paginile aplicației
+
+| Rută | Ce conține |
+| --- | --- |
+| `/bun-venit` | Ghidul de bun venit, o singură dată per cont: profil, aspect, ritm de lucru, primul proiect. |
+| `/panou` | Panoul de start: cifrele zilei, ce urmează, obiectivul zilnic, seria de zile și graficul ultimelor două săptămâni. |
+| `/azi` | Agenda: întârziate, azi, mâine, săptămâna asta, fără termen — cu adăugare rapidă și mutarea restanțelor pe azi. |
+| `/calendar` | Grila lunii, cu sarcinile colorate după proiect și panoul zilei selectate. |
+| `/focus` | Ceasul de concentrare, sarcina sesiunii, adăugarea manuală de timp și istoricul sesiunilor. |
+| `/statistici` | Rapoarte pe 7, 30 sau 90 de zile: finalizări, minute de concentrare, priorități, proiecte. |
+| `/profil` | Datele publice ale contului și rezumatul activității. |
+| `/setari` | Aspect, ritm de lucru, schimbarea parolei și dispozitivele conectate. |
+| `/proiecte`, `/proiecte/:id` | Lista de proiecte și spațiul de lucru al unui proiect. |
 
 ---
 
@@ -127,14 +151,15 @@ npm start       # pornește API-ul
 ## Verificare
 
 ```bash
-npm test        # 30 de teste pe server + 15 pe client
+npm test        # 49 de teste pe server + 27 pe client
 npm run typecheck
 ```
 
 Testele de pe server rulează pe o bază SQLite în memorie și acoperă autentificarea,
-permisiunile pe roluri, ordonarea sarcinilor și difuzarea prin WebSocket. Testele de pe
-client acoperă filtrarea, statisticile, actualizările optimiste cu rollback și aplicarea
-evenimentelor live.
+profilul și preferințele, permisiunile pe roluri, ordonarea sarcinilor, pașii, timpul
+lucrat, panoul personal și difuzarea prin WebSocket. Testele de pe client acoperă
+filtrarea, statisticile, actualizările optimiste cu rollback, aplicarea evenimentelor
+live, cronometrul pomodoro și comutarea temei.
 
 ---
 
@@ -260,20 +285,20 @@ Setează `CLIENT_DIR` doar dacă interfața construită stă în altă parte dec
 taskflow/
 ├── client/                     # Vue 3 + TypeScript + Vite
 │   ├── src/
-│   │   ├── components/         # AppShell, TaskList, TaskDetailPanel, CommandPalette…
-│   │   ├── views/              # Login, Register, Projects, Project, NotFound
-│   │   ├── stores/             # Pinia: auth, projects, tasks, realtime, ui
+│   │   ├── components/         # AppShell, TaskList, TaskDetailPanel, AnalogClock, BarChart…
+│   │   ├── views/              # Welcome, Dashboard, Today, Calendar, Focus, Stats, Profile, Settings, Project…
+│   │   ├── stores/             # Pinia: auth, settings, timer, workspace, projects, tasks, realtime, ui
 │   │   ├── lib/                # client HTTP, formatare, scurtături, configurație
 │   │   └── assets/main.css     # tokenii de design
 │   └── test/                   # Vitest
 ├── server/                     # Node 22+ (Express 5, node:sqlite, ws)
 │   ├── src/
-│   │   ├── routes/             # auth, projects, tasks
+│   │   ├── routes/             # auth, me, projects, tasks
 │   │   ├── services/           # logica de business
 │   │   ├── realtime/hub.js     # camere WebSocket per proiect
 │   │   ├── middleware/         # autentificare, erori
 │   │   ├── lib/                # scrypt, JWT, validare (zod)
-│   │   └── db/                 # conexiune + schema SQL
+│   │   └── db/                 # conexiune, schemă și migrări de coloane
 │   └── test/                   # node:test
 ├── api/index.js                # punctul de intrare pentru Vercel (funcție serverless)
 ├── docs/images/                # capturile din acest README
@@ -297,6 +322,18 @@ Toate rutele, cu excepția celor de autentificare, cer antetul
 | `POST`   | `/api/auth/refresh`                      | —         | rotește perechea de token-uri   |
 | `POST`   | `/api/auth/logout`                       | —         | revocă sesiunea                 |
 | `GET`    | `/api/auth/me`                           | oricare   | utilizatorul curent             |
+| `PATCH`  | `/api/auth/me`                           | oricare   | nume, funcție, descriere, avatar |
+| `PATCH`  | `/api/auth/preferences`                  | oricare   | temă, accent, durate, obiective |
+| `POST`   | `/api/auth/password`                     | oricare   | schimbă parola, închide celelalte sesiuni |
+| `POST`   | `/api/auth/onboarding`                   | oricare   | marchează ghidul ca parcurs     |
+| `GET`    | `/api/auth/sessions`                     | oricare   | dispozitivele conectate         |
+| `DELETE` | `/api/auth/sessions/:sessionId`          | oricare   | deconectează un dispozitiv      |
+| `GET`    | `/api/me/overview`                       | oricare   | datele panoului de start        |
+| `GET`    | `/api/me/agenda`                         | oricare   | sarcinile grupate pe termene    |
+| `GET`    | `/api/me/calendar`                       | oricare   | sarcinile cu termen dintr-un interval |
+| `GET`    | `/api/me/stats`                          | oricare   | seriile pentru grafice          |
+| `GET`    | `/api/me/time`                           | oricare   | jurnalul sesiunilor de lucru    |
+| `POST`   | `/api/me/focus`                          | editor    | înregistrează o sesiune de concentrare |
 | `GET`    | `/api/projects`                          | oricare   | proiectele utilizatorului       |
 | `POST`   | `/api/projects`                          | oricare   | proiect nou                     |
 | `GET`    | `/api/projects/:id`                      | viewer    | proiectul și membrii lui        |
@@ -313,6 +350,13 @@ Toate rutele, cu excepția celor de autentificare, cer antetul
 | `DELETE` | `/api/tasks/:taskId`                     | editor    | șterge sarcina                  |
 | `GET`    | `/api/tasks/:taskId/comments`            | viewer    | comentariile sarcinii           |
 | `POST`   | `/api/tasks/:taskId/comments`            | editor    | comentariu nou                  |
+| `GET`    | `/api/tasks/:taskId/subtasks`            | viewer    | pașii sarcinii                  |
+| `POST`   | `/api/tasks/:taskId/subtasks`            | editor    | pas nou                         |
+| `PATCH`  | `/api/subtasks/:subtaskId`               | editor    | bifează sau redenumește pasul   |
+| `DELETE` | `/api/subtasks/:subtaskId`               | editor    | șterge pasul                    |
+| `POST`   | `/api/tasks/:taskId/timer/start`         | editor    | pornește cronometrul            |
+| `POST`   | `/api/tasks/:taskId/timer/stop`          | editor    | oprește-l și adaugă timpul      |
+| `POST`   | `/api/tasks/:taskId/time`                | editor    | adaugă timp manual              |
 
 Erorile au întotdeauna aceeași formă:
 
@@ -350,3 +394,13 @@ aplicată local.
   preciziei, întregul proiect este renumerotat.
 - **Token-uri în `localStorage`** — alegere de simplitate pentru un proiect de studiu.
   Într-un produs real, refresh token-ul ar sta într-un cookie `httpOnly` `SameSite=Strict`.
+- **Preferințele ca JSON într-o coloană** — o opțiune nouă în setări nu cere o migrare, iar
+  valorile lipsă sau stricate sunt completate cu cele implicite la citire.
+- **Migrări prin `PRAGMA table_info`** — SQLite nu are `ADD COLUMN IF NOT EXISTS`, așa că
+  la pornire se citesc coloanele existente și se adaugă doar ce lipsește; bazele create cu
+  versiunile anterioare merg mai departe fără intervenție.
+- **Cronometrul socotit din momentul de final** — nu dintr-un contor scăzut la fiecare
+  secundă. Filele din fundal primesc temporizatoare rărite de browser, dar ceasul rămâne
+  corect la revenire, iar starea salvată local supraviețuiește unei reîncărcări.
+- **Ziua curentă trimisă de client** — serverul nu cunoaște fusul orar al utilizatorului,
+  deci rutele personale primesc `?today=AAAA-LL-ZZ` și grupează termenele corect.

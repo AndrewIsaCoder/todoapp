@@ -2,14 +2,55 @@ export type Priority = 'High' | 'Medium' | 'Low'
 export type Role = 'owner' | 'editor' | 'viewer'
 export type ProjectColor = 'slate' | 'rose' | 'amber' | 'emerald' | 'sky' | 'violet'
 
+export type Theme = 'system' | 'light' | 'dark'
+export type Accent = 'ink' | 'sky' | 'violet' | 'emerald' | 'amber' | 'rose'
+
+/** Preferințele salvate în cont, aceleași câmpuri ca pe server. */
+export interface Preferences {
+  theme: Theme
+  accent: Accent
+  density: 'comfortable' | 'compact'
+  weekStart: 'monday' | 'sunday'
+  landing: 'dashboard' | 'today' | 'projects'
+  defaultPriority: Priority
+
+  focusMinutes: number
+  shortBreakMinutes: number
+  longBreakMinutes: number
+  roundsBeforeLongBreak: number
+  autoStartBreaks: boolean
+  autoStartFocus: boolean
+  soundEnabled: boolean
+  desktopNotifications: boolean
+
+  dailyGoal: number
+  weeklyFocusGoal: number
+}
+
 export interface User {
   id: string
   email: string
   name: string
   avatarHue: number
+  roleTitle: string
+  bio: string
+  timezone: string
+  preferences: Preferences
+  onboardedAt: string | null
+  createdAt: string
 }
 
-export interface Member extends User {
+/** Sesiune activă (un dispozitiv conectat). */
+export interface SessionInfo {
+  id: string
+  device: string
+  userAgent: string
+  createdAt: string
+  expiresAt: string
+  current: boolean
+}
+
+export interface Member extends Pick<User, 'id' | 'email' | 'name' | 'avatarHue'> {
   role: Role
   joinedAt: string
 }
@@ -51,6 +92,86 @@ export interface Task {
   assignee: Pick<User, 'id' | 'name' | 'avatarHue'> | null
   labels: Label[]
   commentCount: number
+
+  /** Timp: estimare, total cronometrat și momentul pornirii, dacă rulează acum. */
+  estimateMinutes: number | null
+  trackedSeconds: number
+  timerStartedAt: string | null
+  timerUserId: string | null
+  subtaskCount: number
+  subtaskDone: number
+  subtasks?: Subtask[]
+
+  /** Completate doar de rutele personale, care traversează proiectele. */
+  projectName?: string
+  projectColor?: ProjectColor
+}
+
+export interface Subtask {
+  id: string
+  taskId: string
+  title: string
+  done: boolean
+  position: number
+  createdAt: string
+}
+
+/** O sesiune de lucru înregistrată: pomodoro, cronometru sau timp adăugat manual. */
+export interface TimeEntry {
+  id: string
+  taskId: string | null
+  taskTitle: string | null
+  projectId: string | null
+  projectName: string | null
+  projectColor: ProjectColor | null
+  mode: 'focus' | 'break' | 'manual'
+  seconds: number
+  note: string
+  startedAt: string
+  endedAt: string
+}
+
+/** O zi din seriile pentru grafice. */
+export interface DayStat {
+  date: string
+  completed: number
+  focusSeconds: number
+  sessions: number
+}
+
+export interface Agenda {
+  day: string
+  overdue: Task[]
+  today: Task[]
+  tomorrow: Task[]
+  week: Task[]
+  later: Task[]
+  unscheduled: Task[]
+  completedToday: Task[]
+}
+
+export interface Overview {
+  day: string
+  counts: {
+    open: number
+    assigned: number
+    projects: number
+    dueToday: number
+    overdue: number
+    completedToday: number
+  }
+  priorities: Record<Priority, number>
+  focus: { todaySeconds: number; weekSeconds: number; sessionsToday: number }
+  streak: number
+  series: DayStat[]
+  projects: { id: string; name: string; color: ProjectColor; total: number; open: number; focusSeconds: number }[]
+  agenda: {
+    overdue: Task[]
+    today: Task[]
+    tomorrow: Task[]
+    unscheduled: Task[]
+    completedToday: Task[]
+  }
 }
 
 export interface Comment {

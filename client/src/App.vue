@@ -4,11 +4,16 @@ import CommandPalette from '@/components/CommandPalette.vue'
 import ToastStack from '@/components/ToastStack.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useRealtimeStore } from '@/stores/realtime'
+import { useSettingsStore } from '@/stores/settings'
 
 const auth = useAuthStore()
 const realtime = useRealtimeStore()
 
+// Tema și accentul se aplică din prima cadră, din copia locală a preferințelor.
+const settings = useSettingsStore()
+
 onMounted(() => {
+  settings.apply()
   if (auth.initialising) auth.restore()
 })
 

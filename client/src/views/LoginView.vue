@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/lib/api'
+import { LANDING_ROUTES } from '@/lib/preferences'
 import { useAuthStore } from '@/stores/auth'
 import AuthLayout from '@/components/AuthLayout.vue'
 
@@ -17,8 +18,14 @@ async function submit() {
   formError.value = ''
 
   try {
-    await auth.login({ email: email.value.trim(), password: password.value })
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/proiecte'
+    const user = await auth.login({ email: email.value.trim(), password: password.value })
+
+    // Pagina cerută înainte de autentificare, altfel cea aleasă în setări.
+    const redirect =
+      typeof route.query.redirect === 'string'
+        ? route.query.redirect
+        : LANDING_ROUTES[user.preferences.landing]
+
     router.push(redirect)
   } catch (error) {
     formError.value =

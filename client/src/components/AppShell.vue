@@ -3,16 +3,28 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppAvatar from '@/components/AppAvatar.vue'
 import ProjectSidebar from '@/components/ProjectSidebar.vue'
+import TimerBadge from '@/components/TimerBadge.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useProjectsStore } from '@/stores/projects'
+import { useSettingsStore } from '@/stores/settings'
 import { useUiStore } from '@/stores/ui'
 
 const auth = useAuthStore()
 const projects = useProjectsStore()
+const settings = useSettingsStore()
 const ui = useUiStore()
 const router = useRouter()
 
 const menuOpen = ref(false)
+
+/** Secțiunile personale, deasupra listei de proiecte. */
+const links = [
+  { to: '/panou', label: 'Panou', icon: 'M2.5 8.5L8 3l5.5 5.5M4 7.5V13h8V7.5' },
+  { to: '/azi', label: 'Azi', icon: 'M3 4.5h10v8H3zM3 7h10M5.5 2.5v3M10.5 2.5v3' },
+  { to: '/calendar', label: 'Calendar', icon: 'M2.5 5.5h11v8h-11zM2.5 8.5h11M5 3v2M11 3v2' },
+  { to: '/focus', label: 'Focus', icon: 'M8 3.5a4.5 4.5 0 100 9 4.5 4.5 0 000-9zM8 5.8V8l1.6 1.2' },
+  { to: '/statistici', label: 'Statistici', icon: 'M3 13V8M8 13V3.5M13 13v-3' }
+]
 
 onMounted(() => {
   if (!projects.loaded) projects.fetchAll()
@@ -21,6 +33,11 @@ onMounted(() => {
 async function logout() {
   await auth.logout()
   router.push('/autentificare')
+}
+
+function go(path: string) {
+  menuOpen.value = false
+  router.push(path)
 }
 </script>
 
@@ -43,11 +60,53 @@ async function logout() {
           </svg>
         </span>
         <span class="brand__name">TaskFlow</span>
+
+        <button
+          type="button"
+          class="brand__theme"
+          :title="settings.isDark ? 'Treci pe tema deschisă' : 'Treci pe tema închisă'"
+          @click="settings.toggleTheme()"
+        >
+          <svg v-if="settings.isDark" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="3.2" fill="currentColor" />
+            <path
+              d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"
+              stroke="currentColor"
+              stroke-width="1.3"
+              stroke-linecap="round"
+            />
+          </svg>
+          <svg v-else viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M13 9.6A5.6 5.6 0 016.4 3a5.6 5.6 0 106.6 6.6z"
+              fill="currentColor"
+            />
+          </svg>
+          <span class="sr-only">Schimbă tema</span>
+        </button>
       </div>
+
+      <nav class="main-nav" aria-label="Secțiuni">
+        <RouterLink
+          v-for="link in links"
+          :key="link.to"
+          class="main-nav__item"
+          active-class="main-nav__item--active"
+          :to="link.to"
+          @click="ui.toggleSidebar(false)"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path :d="link.icon" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          {{ link.label }}
+        </RouterLink>
+      </nav>
 
       <ProjectSidebar />
 
       <div class="account">
+        <TimerBadge />
+
         <button
           type="button"
           class="account__button"
@@ -71,7 +130,13 @@ async function logout() {
         <Transition name="fade">
           <div v-if="menuOpen" class="account__menu">
             <p class="account__email">{{ auth.user?.email }}</p>
-            <button type="button" class="account__item" @click="ui.toggleCommandPalette(true)">
+            <button type="button" class="account__item" @click="go('/profil')">Profilul meu</button>
+            <button type="button" class="account__item" @click="go('/setari')">Setări</button>
+            <button
+              type="button"
+              class="account__item"
+              @click="((menuOpen = false), ui.toggleCommandPalette(true))"
+            >
               Comenzi rapide
               <kbd>Ctrl K</kbd>
             </button>
@@ -103,7 +168,7 @@ async function logout() {
 .shell__sidebar {
   display: flex;
   flex-direction: column;
-  gap: calc(var(--step) * 2);
+  gap: calc(var(--step) * 1.5);
   height: 100vh;
   position: sticky;
   top: 0;
@@ -135,12 +200,71 @@ async function logout() {
 }
 
 .brand__name {
+  flex: 1;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
+.brand__theme {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--text-faint);
+  transition: background-color 0.18s var(--ease), color 0.18s var(--ease);
+}
+
+.brand__theme svg {
+  width: 15px;
+  height: 15px;
+}
+
+.brand__theme:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.main-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.main-nav__item {
+  display: flex;
+  align-items: center;
+  gap: var(--step);
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text-soft);
+  font-size: 13px;
+  transition: background-color 0.18s var(--ease), color 0.18s var(--ease);
+}
+
+.main-nav__item svg {
+  width: 15px;
+  height: 15px;
+  opacity: 0.85;
+}
+
+.main-nav__item:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.main-nav__item--active {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  box-shadow: var(--shadow);
+}
+
 .account {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--step);
   margin-top: auto;
   padding-top: var(--step);
   border-top: 1px solid var(--border);
