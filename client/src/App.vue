@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, watch } from 'vue'
+import { Analytics } from '@vercel/analytics/vue'
 import CommandPalette from '@/components/CommandPalette.vue'
 import ToastStack from '@/components/ToastStack.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -38,4 +39,5 @@ watch(
 
   <CommandPalette v-if="auth.isAuthenticated" />
   <ToastStack />
+  <Analytics />
 </template>
