@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { asyncHandler } from '../lib/errors.js'
 import { parse, schemas } from '../lib/validate.js'
 import { requireAuth } from '../middleware/auth.js'
+import { recordHeartbeat } from '../services/presence.js'
 import {
   authenticate,
   changePassword,
@@ -113,6 +114,20 @@ authRouter.post(
     await revokeOtherSessions(req.user.id, req.sessionId)
 
     res.json({ sessions: await listSessions(req.user.id, req.sessionId) })
+  })
+)
+
+/**
+ * Semnalul de prezență: clientul îl trimite la schimbarea paginii și o dată pe
+ * minut cât fila e vizibilă. De aici vin „online acum” și paginile folosite.
+ */
+authRouter.post(
+  '/heartbeat',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const data = parse(schemas.heartbeat, req.body ?? {})
+    await recordHeartbeat(req.user.id, data)
+    res.status(204).end()
   })
 )
 

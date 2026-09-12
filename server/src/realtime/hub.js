@@ -35,6 +35,18 @@ export function publish(projectId, type, payload, { exceptConnectionId } = {}) {
   }
 }
 
+/**
+ * Id-urile utilizatorilor cu o conexiune WebSocket deschisă, în orice proiect.
+ * Pe platformele fără WebSocket lista rămâne goală și contează doar `last_seen_at`.
+ */
+export function connectedUserIds() {
+  const ids = new Set()
+  for (const socket of wss?.clients ?? []) {
+    if (socket.user?.id) ids.add(socket.user.id)
+  }
+  return ids
+}
+
 /** Lista utilizatorilor conectați la un proiect (unici, după id). */
 function presenceFor(projectId) {
   const room = rooms.get(projectId)

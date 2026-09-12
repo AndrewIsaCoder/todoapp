@@ -10,7 +10,7 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Node" src="https://img.shields.io/badge/Node-22%2B-339933?style=flat-square&logo=node.js&logoColor=white" />
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-node%3Asqlite-003b57?style=flat-square&logo=sqlite&logoColor=white" />
-  <img alt="Teste" src="https://img.shields.io/badge/teste-76%20trec-4f6b53?style=flat-square" />
+  <img alt="Teste" src="https://img.shields.io/badge/teste-91%20trec-4f6b53?style=flat-square" />
 </p>
 
 ![Ecranul principal al aplicației TaskFlow](docs/images/proiect.png)
@@ -56,6 +56,7 @@ tag-ul [`assignment05`](../../tree/assignment05).
 | **Pași în sarcini** | Liste de bifat în panoul de detalii, cu progres vizibil în lista de sarcini. |
 | **Statistici** | Sarcini finalizate și minute de concentrare pe 7, 30 sau 90 de zile, distribuția pe priorități și pe proiecte. |
 | **Profil și setări** | Nume, funcție, descriere, avatar; temă, accent, densitate, prima zi a săptămânii, pagina de start; parolă și dispozitive conectate. |
+| **Panou de administrare** | Toate conturile, cine e online și pe ce pagină, utilizatori activi pe zi, conturi noi, ce se face cel mai des, cele mai folosite pagini, fișa fiecărui utilizator; promovare ca admin și deconectare de pe toate dispozitivele. |
 | **Temă dublă** | Deschisă, întunecată sau ca sistemul — cu șase accente și două densități, salvate în cont. |
 
 ---
@@ -72,6 +73,7 @@ tag-ul [`assignment05`](../../tree/assignment05).
 | `/statistici` | Rapoarte pe 7, 30 sau 90 de zile: finalizări, minute de concentrare, priorități, proiecte. |
 | `/profil` | Datele publice ale contului și rezumatul activității. |
 | `/setari` | Aspect, ritm de lucru, schimbarea parolei și dispozitivele conectate. |
+| `/admin` | Doar pentru administratori: prezentare generală, lista de utilizatori cu căutare și filtre, jurnalul întregii aplicații. |
 | `/proiecte`, `/proiecte/:id` | Lista de proiecte și spațiul de lucru al unui proiect. |
 
 ---
@@ -151,13 +153,14 @@ npm start       # pornește API-ul
 ## Verificare
 
 ```bash
-npm test        # 49 de teste pe server + 27 pe client
+npm test        # 64 de teste pe server + 27 pe client
 npm run typecheck
 ```
 
 Testele de pe server rulează pe o bază SQLite în memorie și acoperă autentificarea,
 profilul și preferințele, permisiunile pe roluri, ordonarea sarcinilor, pașii, timpul
-lucrat, panoul personal și difuzarea prin WebSocket. Testele de pe client acoperă
+lucrat, panoul personal, panoul de administrare (inclusiv refuzul pentru conturile
+obișnuite) și difuzarea prin WebSocket. Testele de pe client acoperă
 filtrarea, statisticile, actualizările optimiste cu rollback, aplicarea evenimentelor
 live, cronometrul pomodoro și comutarea temei.
 
@@ -271,11 +274,24 @@ sesiunile devin invalide.
 | `DATABASE_FILE`  | `data/taskflow.db`            | fișierul SQLite (când nu se folosește Turso)      |
 | `TURSO_DATABASE_URL` | gol                       | baza Turso; pe Vercel o injectează integrarea     |
 | `TURSO_AUTH_TOKEN` | gol                         | token-ul Turso; injectat tot de integrare         |
+| `ADMIN_EMAILS`   | gol                           | emailurile cu acces la `/admin`, separate prin virgulă |
 | `CLIENT_ORIGINS` | `http://localhost:5173,…5174` | originile acceptate de CORS                      |
 | `VITE_API_URL`   | gol (aceeași origine)         | adresa API-ului, folosită la build-ul clientului |
 | `CLIENT_DIR`     | `client/dist`                 | folderul cu interfața construită                 |
 
 Setează `CLIENT_DIR` doar dacă interfața construită stă în altă parte decât `client/dist`.
+
+### Primul administrator
+
+Panoul de la `/admin` este vizibil doar administratorilor. Primul se numește prin
+variabila `ADMIN_EMAILS` — pune acolo emailul contului tău (pe Vercel sau Render, în
+setările proiectului) și repornește. Din panou poți promova apoi și alte conturi.
+Conturile din `ADMIN_EMAILS` nu pot fi retrogradate din interfață, ca nimeni să nu
+blocheze accesul proprietarului.
+
+```bash
+ADMIN_EMAILS=nume@exemplu.ro npm run dev
+```
 
 ---
 
@@ -293,7 +309,7 @@ taskflow/
 │   └── test/                   # Vitest
 ├── server/                     # Node 22+ (Express 5, node:sqlite, ws)
 │   ├── src/
-│   │   ├── routes/             # auth, me, projects, tasks
+│   │   ├── routes/             # auth, me, admin, projects, tasks
 │   │   ├── services/           # logica de business
 │   │   ├── realtime/hub.js     # camere WebSocket per proiect
 │   │   ├── middleware/         # autentificare, erori
@@ -326,6 +342,7 @@ Toate rutele, cu excepția celor de autentificare, cer antetul
 | `PATCH`  | `/api/auth/preferences`                  | oricare   | temă, accent, durate, obiective |
 | `POST`   | `/api/auth/password`                     | oricare   | schimbă parola, închide celelalte sesiuni |
 | `POST`   | `/api/auth/onboarding`                   | oricare   | marchează ghidul ca parcurs     |
+| `POST`   | `/api/auth/heartbeat`                    | oricare   | semnal de prezență și pagina curentă |
 | `GET`    | `/api/auth/sessions`                     | oricare   | dispozitivele conectate         |
 | `DELETE` | `/api/auth/sessions/:sessionId`          | oricare   | deconectează un dispozitiv      |
 | `GET`    | `/api/me/overview`                       | oricare   | datele panoului de start        |
@@ -334,6 +351,12 @@ Toate rutele, cu excepția celor de autentificare, cer antetul
 | `GET`    | `/api/me/stats`                          | oricare   | seriile pentru grafice          |
 | `GET`    | `/api/me/time`                           | oricare   | jurnalul sesiunilor de lucru    |
 | `POST`   | `/api/me/focus`                          | editor    | înregistrează o sesiune de concentrare |
+| `GET`    | `/api/admin/overview`                    | admin     | cifre, serii zilnice, online, clasamente |
+| `GET`    | `/api/admin/users`                       | admin     | conturi cu căutare, filtre și sortare |
+| `GET`    | `/api/admin/users/:userId`               | admin     | fișa unui cont                  |
+| `PATCH`  | `/api/admin/users/:userId`               | admin     | acordă sau retrage dreptul de admin |
+| `DELETE` | `/api/admin/users/:userId/sessions`      | admin     | deconectează contul peste tot   |
+| `GET`    | `/api/admin/activity`                    | admin     | jurnalul întregii aplicații     |
 | `GET`    | `/api/projects`                          | oricare   | proiectele utilizatorului       |
 | `POST`   | `/api/projects`                          | oricare   | proiect nou                     |
 | `GET`    | `/api/projects/:id`                      | viewer    | proiectul și membrii lui        |
@@ -402,5 +425,9 @@ aplicată local.
 - **Cronometrul socotit din momentul de final** — nu dintr-un contor scăzut la fiecare
   secundă. Filele din fundal primesc temporizatoare rărite de browser, dar ceasul rămâne
   corect la revenire, iar starea salvată local supraviețuiește unei reîncărcări.
+- **Prezență fără WebSocket obligatoriu** — „online” vine din `users.last_seen_at`,
+  împrospătat de orice cerere și de un semnal trimis o dată pe minut cât fila e vizibilă.
+  Așa funcționează identic pe un server persistent și pe Vercel, unde WebSocket-ul lipsește;
+  scrierile sunt limitate la una pe minut per utilizator.
 - **Ziua curentă trimisă de client** — serverul nu cunoaște fusul orar al utilizatorului,
   deci rutele personale primesc `?today=AAAA-LL-ZZ` și grupează termenele corect.

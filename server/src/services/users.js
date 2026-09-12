@@ -1,12 +1,19 @@
+import { config } from '../config.js'
 import { get, run } from '../db/index.js'
 import { avatarHue, hashPassword, newId, verifyPassword } from '../lib/crypto.js'
 import { HttpError } from '../lib/errors.js'
 import { DEFAULT_PREFERENCES, mergePreferences } from '../lib/validate.js'
 
+/** Emailurile din `ADMIN_EMAILS` sunt administratori chiar dacă baza nu știe asta. */
+export const isConfiguredAdmin = (row) => config.adminEmails.includes(String(row?.email).toLowerCase())
+
+export const isAdmin = (row) => Boolean(row) && (Number(row.is_admin) === 1 || isConfiguredAdmin(row))
+
 /** Forma publică a unui utilizator (fără hash-ul parolei). */
 export function toPublicUser(row) {
   if (!row) return null
   return {
+    isAdmin: isAdmin(row),
     id: row.id,
     email: row.email,
     name: row.name,

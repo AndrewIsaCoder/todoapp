@@ -5,9 +5,13 @@ import ToastStack from '@/components/ToastStack.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useRealtimeStore } from '@/stores/realtime'
 import { useSettingsStore } from '@/stores/settings'
+import { usePresence } from '@/lib/presence'
 
 const auth = useAuthStore()
 const realtime = useRealtimeStore()
+
+// Semnalul „sunt aici” din care panoul de administrare știe cine e online.
+usePresence()
 
 // Tema și accentul se aplică din prima cadră, din copia locală a preferințelor.
 const settings = useSettingsStore()

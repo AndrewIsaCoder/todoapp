@@ -81,6 +81,7 @@ describe('cronometrul pomodoro', () => {
       email: 'a@b.ro',
       name: 'Test',
       avatarHue: 0,
+      isAdmin: false,
       roleTitle: '',
       bio: '',
       timezone: '',

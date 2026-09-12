@@ -66,6 +66,12 @@ const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
+      path: '/admin',
+      name: 'admin',
+      component: () => import('@/views/AdminView.vue'),
+      meta: { requiresAuth: true, requiresAdmin: true }
+    },
+    {
       path: '/proiecte',
       name: 'projects',
       component: () => import('@/views/ProjectsView.vue'),
@@ -102,6 +108,11 @@ router.beforeEach(async (to) => {
   // Contul nou trece întâi prin ghidul de bun venit, oriunde ar fi vrut să ajungă.
   if (to.meta.requiresAuth && !to.meta.skipWelcome && auth.needsWelcome) {
     return { name: 'welcome' }
+  }
+
+  // Serverul refuză oricum datele; aici doar evităm o pagină goală cu erori.
+  if (to.meta.requiresAdmin && !auth.user?.isAdmin) {
+    return { name: 'dashboard' }
   }
 
   return true

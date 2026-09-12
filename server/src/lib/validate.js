@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PAGES } from '../services/presence.js'
 import { HttpError } from './errors.js'
 
 /** Validează corpul cererii și întoarce datele tipizate. */
@@ -132,6 +133,21 @@ export const schemas = {
     seconds: z.number().int().min(10, 'Sesiunea este prea scurtă').max(6 * 60 * 60),
     startedAt: z.string().datetime().optional(),
     note: z.string().trim().max(140).default('')
+  }),
+
+  /* --- Prezență și administrare --- */
+  heartbeat: z.object({
+    // Paginile necunoscute nu strică nimic: se adună sub „other”.
+    page: z
+      .string()
+      .max(40)
+      .transform((value) => (PAGES.includes(value) ? value : 'other'))
+      .default('other'),
+    navigated: z.boolean().default(false)
+  }),
+
+  adminUserUpdate: z.object({
+    isAdmin: z.boolean()
   })
 }
 

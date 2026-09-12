@@ -100,6 +100,25 @@ function go(path: string) {
           </svg>
           {{ link.label }}
         </RouterLink>
+
+        <RouterLink
+          v-if="auth.user?.isAdmin"
+          class="main-nav__item"
+          active-class="main-nav__item--active"
+          to="/admin"
+          @click="ui.toggleSidebar(false)"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M8 2l5 2v3.6c0 3-2.1 5.6-5 6.4-2.9-.8-5-3.4-5-6.4V4z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linejoin="round"
+            />
+          </svg>
+          Admin
+        </RouterLink>
       </nav>
 
       <ProjectSidebar />

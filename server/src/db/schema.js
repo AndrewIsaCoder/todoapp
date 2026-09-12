@@ -133,6 +133,18 @@ CREATE TABLE IF NOT EXISTS time_entries (
 );
 CREATE INDEX IF NOT EXISTS idx_time_user ON time_entries(user_id, ended_at DESC);
 CREATE INDEX IF NOT EXISTS idx_time_task ON time_entries(task_id);
+
+-- Unde își petrec utilizatorii timpul în aplicație, pe zile (UTC).
+-- „visits” numără intrările pe pagină, „minutes” semnalele de prezență trimise cât fila e vizibilă.
+CREATE TABLE IF NOT EXISTS page_activity (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day     TEXT NOT NULL,
+  page    TEXT NOT NULL,
+  visits  INTEGER NOT NULL DEFAULT 0,
+  minutes INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, day, page)
+);
+CREATE INDEX IF NOT EXISTS idx_page_activity_day ON page_activity(day);
 `
 
 /**
@@ -149,6 +161,11 @@ export const COLUMNS = [
   { table: 'users', column: 'timezone', definition: "TEXT NOT NULL DEFAULT ''" },
   { table: 'users', column: 'preferences', definition: "TEXT NOT NULL DEFAULT '{}'" },
   { table: 'users', column: 'onboarded_at', definition: 'TEXT' },
+
+  // Administrare și prezență
+  { table: 'users', column: 'is_admin', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'users', column: 'last_seen_at', definition: 'TEXT' },
+  { table: 'users', column: 'last_page', definition: "TEXT NOT NULL DEFAULT ''" },
 
   // Timp și pași pe sarcină
   { table: 'tasks', column: 'estimate_minutes', definition: 'INTEGER' },

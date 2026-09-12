@@ -201,3 +201,45 @@ export function addDays(isoDate: string, offset: number): string {
   const [year, month, day] = isoDate.split('-').map(Number)
   return toIsoDate(new Date(year, (month ?? 1) - 1, (day ?? 1) + offset))
 }
+
+/* ---------------------------------------------------------------
+   Panoul de administrare
+--------------------------------------------------------------- */
+
+/** Tipurile de acțiuni din jurnal, ca etichete scurte pentru clasamente. */
+export const ACTION_LABELS: Record<string, string> = {
+  'task.created': 'Sarcini create',
+  'task.completed': 'Sarcini finalizate',
+  'task.updated': 'Sarcini modificate',
+  'task.reopened': 'Sarcini redeschise',
+  'task.moved': 'Sarcini reordonate',
+  'task.deleted': 'Sarcini șterse',
+  'comment.added': 'Comentarii',
+  'project.created': 'Proiecte create',
+  'project.updated': 'Proiecte modificate',
+  'member.added': 'Membri adăugați',
+  'member.removed': 'Membri eliminați',
+  'member.role_changed': 'Roluri schimbate',
+  'focus.session': 'Sesiuni de concentrare'
+}
+
+export const actionLabel = (type: string | null): string =>
+  type ? (ACTION_LABELS[type] ?? type) : '—'
+
+/** Numele rutelor din client, așa cum le raportează semnalul de prezență. */
+export const PAGE_LABELS: Record<string, string> = {
+  dashboard: 'Panou',
+  today: 'Azi',
+  calendar: 'Calendar',
+  focus: 'Focus',
+  stats: 'Statistici',
+  projects: 'Proiecte',
+  project: 'Proiect',
+  profile: 'Profil',
+  settings: 'Setări',
+  welcome: 'Bun venit',
+  admin: 'Admin',
+  other: 'Altă pagină'
+}
+
+export const pageLabel = (page: string | null): string => (page ? (PAGE_LABELS[page] ?? page) : '—')

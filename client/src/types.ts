@@ -32,6 +32,7 @@ export interface User {
   email: string
   name: string
   avatarHue: number
+  isAdmin: boolean
   roleTitle: string
   bio: string
   timezone: string
@@ -204,4 +205,101 @@ export interface RealtimeEvent<T = Record<string, unknown>> {
   projectId?: string
   payload: T
   at?: string
+}
+
+/* ---------------------------------------------------------------
+   Panoul de administrare
+--------------------------------------------------------------- */
+type Person = Pick<User, 'id' | 'name' | 'avatarHue'> & { email?: string }
+
+export interface AdminUser extends Pick<User, 'id' | 'name' | 'email' | 'avatarHue' | 'roleTitle' | 'createdAt' | 'onboardedAt' | 'isAdmin'> {
+  lastSeenAt: string | null
+  lastPage: string | null
+  online: boolean
+  /** Conectat acum prin WebSocket, nu doar văzut recent. */
+  live: boolean
+  /** Administrator prin `ADMIN_EMAILS` — nu poate fi retrogradat din panou. */
+  configuredAdmin: boolean
+  topAction: string | null
+  topPage: string | null
+  stats: {
+    projects: number
+    tasksCreated: number
+    tasksCompleted: number
+    actions: number
+    comments: number
+    focusSeconds: number
+    minutes: number
+    openSessions: number
+  }
+}
+
+export interface AdminFeedEntry {
+  id: string
+  type: string
+  payload: Record<string, unknown>
+  createdAt: string
+  project: { id: string; name: string; color: ProjectColor } | null
+  actor: Person
+}
+
+export interface AdminOverview {
+  day: string
+  days: number
+  generatedAt: string
+  totals: {
+    users: number
+    admins: number
+    newToday: number
+    newWeek: number
+    newRange: number
+    onboarded: number
+    online: number
+    activeToday: number
+    activeWeek: number
+    activeRange: number
+    projects: number
+    archivedProjects: number
+    tasks: number
+    completedTasks: number
+    overdueTasks: number
+    comments: number
+    subtasks: number
+    focusSeconds: number
+    openSessions: number
+  }
+  online: (Person & { lastSeenAt: string | null; lastPage: string | null; live: boolean })[]
+  series: {
+    date: string
+    signups: number
+    activeUsers: number
+    tasksCreated: number
+    tasksCompleted: number
+    focusSeconds: number
+  }[]
+  actions: { type: string; count: number; users: number }[]
+  pages: { page: string; visits: number; minutes: number; users: number }[]
+  leaders: (Person & { actions: number; focusSeconds: number; minutes: number })[]
+  recentSignups: (Person & { createdAt: string; onboarded: boolean })[]
+  feed: AdminFeedEntry[]
+}
+
+export interface AdminUserDetail {
+  user: AdminUser & { bio: string; timezone: string }
+  actions: { type: string; count: number }[]
+  pages: { page: string; visits: number; minutes: number }[]
+  series: { date: string; actions: number; focusSeconds: number; minutes: number }[]
+  projects: {
+    id: string
+    name: string
+    color: ProjectColor
+    role: Role
+    archived: boolean
+    joinedAt: string
+    total: number
+    open: number
+    members: number
+  }[]
+  sessions: SessionInfo[]
+  activity: AdminFeedEntry[]
 }

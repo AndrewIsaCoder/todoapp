@@ -123,6 +123,22 @@ const commands = computed<Command[]>(() => {
       group: 'Cronometru',
       run: () => timer.reset()
     },
+    ...(auth.user?.isAdmin
+      ? [
+          {
+            id: 'go-admin',
+            label: 'Deschide panoul de administrare',
+            group: 'Navigare',
+            run: () => router.push('/admin')
+          },
+          {
+            id: 'go-admin-users',
+            label: 'Vezi toți utilizatorii',
+            group: 'Navigare',
+            run: () => router.push({ path: '/admin', query: { tab: 'users' } })
+          }
+        ]
+      : []),
     {
       id: 'go-profile',
       label: 'Profilul meu',

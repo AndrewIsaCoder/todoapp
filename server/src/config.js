@@ -38,6 +38,15 @@ export const config = {
    */
   clientDir: process.env.CLIENT_DIR ?? path.join(serverRoot, '..', 'client', 'dist'),
 
+  /**
+   * Conturile care au mereu acces la panoul de administrare, după email.
+   * Așa se numește primul administrator; restul pot fi promovați din panou.
+   */
+  adminEmails: (process.env.ADMIN_EMAILS ?? '')
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean),
+
   /** Originile acceptate pentru clientul de dezvoltare. */
   clientOrigins: (process.env.CLIENT_ORIGINS ?? 'http://localhost:5173,http://localhost:5174')
     .split(',')
